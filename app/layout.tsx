@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono, Noto_Sans_Bengali } from "next/font/google";
 import "./globals.css";
+import icon from "@/public/favicon.ico"
 import { mantineHtmlProps } from "@mantine/core";
 import MantineWrapper, { MantineColorSchemeScript } from "@Components/MantineWrappper";
+import FirebaseWrapper from "@/Components/FirebaseWrapper";
 
 const geistSans = Geist({
     variable: "--font-geist-sans",
@@ -22,6 +24,7 @@ const notoSansBengali = Noto_Sans_Bengali({
 export const metadata: Metadata = {
     title: "Shothik Khobor",
     description: "Regain your trust in journalist by validating news and checking for bias!",
+    icons: [icon.src],
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
@@ -35,7 +38,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
                 <MantineColorSchemeScript />
             </head>
             <body>
-                <MantineWrapper>{children}</MantineWrapper>
+                <FirebaseWrapper>
+                    <MantineWrapper>{children}</MantineWrapper>
+                </FirebaseWrapper>
             </body>
         </html>
     );
