@@ -1,0 +1,81 @@
+/*
+ * Font size is fluid via the `size` prop on <Title>:
+ *   clamp(3rem, 1.25rem + 8vw, 9rem)
+ * - rem bounds respect the user's browser font size / zoom (WCAG 1.4.4)
+ * - 48px floor keeps "Shothik" on one line at 320px, wrapping to two
+ *   balanced lines on phones; 144px ceiling stops it growing on wide screens
+ */
+
+/* All children share one grid cell, so the box is as large as the
+   biggest ghost and the typed text overlays it without layout shift. */
+.stage {
+    display: grid;
+    width: fit-content;
+    max-width: 100%;
+    margin-inline: auto;
+}
+
+/* Centred, so typed text grows outward from the middle of the box. */
+.ghost,
+.text {
+    grid-area: 1 / 1;
+    text-align: center;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+}
+
+/* Display-size Latin: tight leading + optical tracking. */
+.ghost:lang(en),
+.text:lang(en) {
+    line-height: 1.05;
+    letter-spacing: -0.035em;
+}
+
+/* Bengali needs room for the matra and above/below vowel signs, and
+   negative tracking breaks the joined headstroke. */
+.ghost:lang(bn),
+.text:lang(bn) {
+    line-height: 1.3;
+    letter-spacing: 0;
+}
+
+.ghost {
+    visibility: hidden;
+}
+
+.text {
+    /* Keep the trailing space while typing so the caret advances. */
+    white-space: pre-wrap;
+}
+
+.caret {
+    display: inline-block;
+    width: max(2px, 0.06em);
+    height: 0.9em;
+    margin-inline-start: 0.04em;
+    vertical-align: -0.1em;
+    border-radius: 1px;
+    background-color: var(--mantine-primary-color-filled);
+    animation: blink 1.06s step-end infinite;
+}
+
+/* Solid while keys are being pressed, like a real text cursor. */
+.caret[data-phase="typing"] {
+    animation: none;
+}
+
+@keyframes blink {
+    0%,
+    100% {
+        opacity: 1;
+    }
+    50% {
+        opacity: 0;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .caret {
+        display: none;
+    }
+}
