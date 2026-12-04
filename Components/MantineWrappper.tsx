@@ -4,7 +4,7 @@ import "@mantine/core/styles.css";
 import "@mantine/dropzone/styles.css";
 import { ReactNode } from "react";
 import { IconContext } from "react-icons";
-import { defaultColorScheme, theme } from "./theme";
+import { defaultColorScheme, theme } from "../lib/theme";
 
 const iconContextValue = {
     className: "react-icon",

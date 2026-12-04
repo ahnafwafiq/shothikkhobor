@@ -35,6 +35,7 @@ const firebaseAppCheck =
               }
 
               const debugToken = process.env.NEXT_PUBLIC_APPCHECK_DEBUG_TOKEN;
+              console.log(debugToken)
               if (process.env.NODE_ENV === "development" && debugToken) {
                   window.FIREBASE_APPCHECK_DEBUG_TOKEN = debugToken === "true" ? true : debugToken;
               }

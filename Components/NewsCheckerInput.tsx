@@ -331,7 +331,7 @@ export function NewsCheckerInput() {
             )}
             <AnalyzingModal opened={isAnalyzing} mode={inputMode} />
             {errorMessage && (
-                <Notification icon={<IoIosClose />} color="red" title="Something Went Wrong!">
+                <Notification onClose={() => setErrorMessage("")}icon={<IoIosClose />} color="red" title="Something Went Wrong!">
                     {errorMessage}
                 </Notification>
             )}

@@ -1,6 +1,6 @@
 "use server";
 
-import { verifyAppCheckToken } from "@/Components/firebase-admin";
+import { verifyAppCheckToken } from "@/lib/firebase-admin";
 
 export async function handleSearchSubmit(
     text: string | undefined,
@@ -22,11 +22,12 @@ export async function handleSearchSubmit(
         return {
             error: true,
             reportId: "",
-            errorMessage: "Human verification failed. Refresh the page and try again.",
+            errorMessage: "Human verification failed 2. Refresh the page and try again.",
         };
     }
 
-    // Continue with the search only after App Check verification succeeds.
+    
+
     return {
         error: false,
         reportId: "",
