@@ -1,12 +1,16 @@
 "use client";
 
-import { ActionIcon, Box, Input, LoadingOverlay, Menu, Progress, Text } from "@mantine/core";
+import { ActionIcon, Box, Group, Input, LoadingOverlay, Menu, Progress, Text } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
-import { ref, uploadBytesResumable } from "firebase/storage";
+import { getDownloadURL, ref, uploadBytesResumable } from "firebase/storage";
 import { useRef, useState } from "react";
 import { FaCamera, FaFile, FaImages, FaRegImage, FaSearch } from "react-icons/fa";
+import { IoIosSend } from "react-icons/io";
 import { useStorage } from "reactfire";
 import styles from "./NewsCheckerInput.module.css";
+import { AnalyzingModal } from "./AnalyzingModal";
+import { handleSearchSubmit } from "@/app/actions";
+import { useRouter } from "next/navigation";
 
 const MAX_IMAGE_SIZE = 10 * 1024 * 1024;
 
@@ -32,9 +36,43 @@ export function NewsCheckerInput() {
     const photosInputRef = useRef<HTMLInputElement>(null);
     const filesInputRef = useRef<HTMLInputElement>(null);
     const [uploadPercentage, setUploadPercentage] = useState(0);
+    const router = useRouter();
     const [isEnabled, setEnabled] = useState(true);
     const [isSelecting, setSelecting] = useState(false);
     const [errorMessage, setErrorMessage] = useState("");
+    const [isAnalyzing, setIsAnalyzing] = useState(false);
+    const [inputMode, setInputMode] = useState<"url" | "image">("url");
+    const [inputText, setInputText] = useState("");
+
+    async function handleSubmit(payload: { text?: string; imageUrl?: string }) {
+        setInputMode(payload.imageUrl ? "image" : "url");
+        setErrorMessage("");
+        setIsAnalyzing(true);
+
+        try {
+            const res = await handleSearchSubmit(payload.text, payload.imageUrl);
+            if (res.error) {
+                setErrorMessage(res.errorMessage ?? "Could not analyze the submitted news.");
+                setIsAnalyzing(false);
+                setEnabled(true);
+                return;
+            }
+            router.push(`/report/${res.reportId}`);
+            // Intentionally keep isAnalyzing = true until route transition unmounts this page
+        } catch (error) {
+            console.error("News analysis failed:", error);
+            setErrorMessage("Could not analyze the submitted news. Please try again.");
+            setIsAnalyzing(false);
+            setEnabled(true);
+        }
+    }
+
+    const handleTextSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+        event.preventDefault();
+        const text = inputText.trim();
+        if (!text || !isEnabled || isAnalyzing) return;
+        void handleSubmit({ text });
+    };
 
     const uploadImage = (file: File) => {
         setEnabled(false);
@@ -62,7 +100,18 @@ export function NewsCheckerInput() {
                 setEnabled(true);
                 setUploadPercentage(0);
             },
-            () => setUploadPercentage(100),
+            async () => {
+                try {
+                    const imageUrl = await getDownloadURL(uploadTask.snapshot.ref);
+                    setUploadPercentage(100);
+                    await handleSubmit({ imageUrl });
+                } catch (error) {
+                    console.error("Could not retrieve the uploaded image URL:", error);
+                    setErrorMessage("Could not prepare the uploaded image. Please try again.");
+                    setEnabled(true);
+                    setUploadPercentage(0);
+                }
+            },
         );
     };
 
@@ -148,7 +197,7 @@ export function NewsCheckerInput() {
             size="lg"
             aria-label="Image Search"
             title="Upload image based news (Max 10MB)"
-            disabled={!isEnabled || isSelecting}
+            disabled={!isEnabled || isSelecting || isAnalyzing}
             onClick={isMobile ? undefined : () => openFilePicker(filesInputRef.current)}
         >
             <Box component={FaRegImage} size={24} />
@@ -157,45 +206,64 @@ export function NewsCheckerInput() {
 
     return (
         <>
-            <Input
-                placeholder="Paste a Link or Upload a Photo Card"
-                aria-label="Paste a link or upload a photo card"
-                size="md"
-                leftSection={<FaSearch />}
-                rightSectionPointerEvents="all"
-                rightSection={
-                    isMobile ? (
-                        <Menu position="bottom-end">
-                            <Menu.Target>{imageSearchAction}</Menu.Target>
-                            <Menu.Dropdown>
-                                <Menu.Item
-                                    leftSection={<FaCamera aria-hidden="true" />}
-                                    onClick={() => openFilePicker(cameraInputRef.current)}
+            <form onSubmit={handleTextSubmit} style={{ width: "100%", maxWidth: 640 }}>
+                <Input
+                    placeholder="Paste a Link or Upload a Photo Card"
+                    aria-label="Paste a link or upload a photo card"
+                    size="md"
+                    leftSection={<FaSearch />}
+                    rightSectionPointerEvents="all"
+                    rightSectionWidth={inputText.trim() ? 80 : 40}
+                    rightSection={
+                        <Group gap={4} wrap="nowrap">
+                            {isMobile ? (
+                                <Menu position="bottom-end">
+                                    <Menu.Target>{imageSearchAction}</Menu.Target>
+                                    <Menu.Dropdown>
+                                        <Menu.Item
+                                            leftSection={<FaCamera aria-hidden="true" />}
+                                            onClick={() => openFilePicker(cameraInputRef.current)}
+                                        >
+                                            Camera
+                                        </Menu.Item>
+                                        <Menu.Item
+                                            leftSection={<FaImages aria-hidden="true" />}
+                                            onClick={() => openFilePicker(photosInputRef.current)}
+                                        >
+                                            Photos
+                                        </Menu.Item>
+                                        <Menu.Item
+                                            leftSection={<FaFile aria-hidden="true" />}
+                                            onClick={() => void openFilesPicker()}
+                                        >
+                                            Files
+                                        </Menu.Item>
+                                    </Menu.Dropdown>
+                                </Menu>
+                            ) : (
+                                imageSearchAction
+                            )}
+                            {inputText.trim() && (
+                                <ActionIcon
+                                    type="submit"
+                                    variant="default"
+                                    size="lg"
+                                    aria-label="Send news for analysis"
+                                    title="Analyze news"
+
+                                    disabled={!isEnabled || isAnalyzing}
                                 >
-                                    Camera
-                                </Menu.Item>
-                                <Menu.Item
-                                    leftSection={<FaImages aria-hidden="true" />}
-                                    onClick={() => openFilePicker(photosInputRef.current)}
-                                >
-                                    Photos
-                                </Menu.Item>
-                                <Menu.Item
-                                    leftSection={<FaFile aria-hidden="true" />}
-                                    onClick={() => void openFilesPicker()}
-                                >
-                                    Files
-                                </Menu.Item>
-                            </Menu.Dropdown>
-                        </Menu>
-                    ) : (
-                        imageSearchAction
-                    )
-                }
-                w="100%"
-                maw={640}
-                disabled={!isEnabled}
-            />
+                                    <IoIosSend size={24} />
+                                </ActionIcon>
+                            )}
+                        </Group>
+                    }
+                    value={inputText}
+                    onChange={(event) => setInputText(event.currentTarget.value)}
+                    w="100%"
+                    disabled={!isEnabled || isAnalyzing}
+                />
+            </form>
             <input
                 ref={cameraInputRef}
                 type="file"
@@ -245,6 +313,7 @@ export function NewsCheckerInput() {
                     />
                 </Box>
             )}
+            <AnalyzingModal opened={isAnalyzing} mode={inputMode} />
             {errorMessage && (
                 <Text size="sm" c="red" role="alert" mt="xs">
                     {errorMessage}
