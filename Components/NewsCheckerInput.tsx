@@ -1,15 +1,27 @@
 "use client";
 
-import { ActionIcon, Box, Group, Input, LoadingOverlay, Menu, Progress, Text } from "@mantine/core";
+import {
+    ActionIcon,
+    Box,
+    Group,
+    Input,
+    LoadingOverlay,
+    Menu,
+    Progress,
+    Text,
+    Notification,
+} from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
+import { getToken } from "firebase/app-check";
 import { getDownloadURL, ref, uploadBytesResumable } from "firebase/storage";
 import { useRef, useState } from "react";
 import { FaCamera, FaFile, FaImages, FaRegImage, FaSearch } from "react-icons/fa";
-import { IoIosSend } from "react-icons/io";
+import { IoIosClose, IoIosSend } from "react-icons/io";
 import { useStorage } from "reactfire";
 import styles from "./NewsCheckerInput.module.css";
 import { AnalyzingModal } from "./AnalyzingModal";
 import { handleSearchSubmit } from "@/app/actions";
+import { getFirebaseAppCheck } from "@/Components/FirebaseWrapper";
 import { useRouter } from "next/navigation";
 
 const MAX_IMAGE_SIZE = 10 * 1024 * 1024;
@@ -31,12 +43,16 @@ type ImageFilePickerWindow = Window & {
 
 export function NewsCheckerInput() {
     const storage = useStorage();
+    const router = useRouter();
     const isMobile = useMediaQuery("(max-width: 48em)");
+
+    // useRef(s)
     const cameraInputRef = useRef<HTMLInputElement>(null);
     const photosInputRef = useRef<HTMLInputElement>(null);
     const filesInputRef = useRef<HTMLInputElement>(null);
+
+    // State Variable(s)
     const [uploadPercentage, setUploadPercentage] = useState(0);
-    const router = useRouter();
     const [isEnabled, setEnabled] = useState(true);
     const [isSelecting, setSelecting] = useState(false);
     const [errorMessage, setErrorMessage] = useState("");
@@ -50,7 +66,8 @@ export function NewsCheckerInput() {
         setIsAnalyzing(true);
 
         try {
-            const res = await handleSearchSubmit(payload.text, payload.imageUrl);
+            const { token } = await getToken(getFirebaseAppCheck());
+            const res = await handleSearchSubmit(payload.text, payload.imageUrl, token);
             if (res.error) {
                 setErrorMessage(res.errorMessage ?? "Could not analyze the submitted news.");
                 setIsAnalyzing(false);
@@ -250,7 +267,6 @@ export function NewsCheckerInput() {
                                     size="lg"
                                     aria-label="Send news for analysis"
                                     title="Analyze news"
-
                                     disabled={!isEnabled || isAnalyzing}
                                 >
                                     <IoIosSend size={24} />
@@ -315,9 +331,9 @@ export function NewsCheckerInput() {
             )}
             <AnalyzingModal opened={isAnalyzing} mode={inputMode} />
             {errorMessage && (
-                <Text size="sm" c="red" role="alert" mt="xs">
+                <Notification icon={<IoIosClose />} color="red" title="Something Went Wrong!">
                     {errorMessage}
-                </Text>
+                </Notification>
             )}
         </>
     );
