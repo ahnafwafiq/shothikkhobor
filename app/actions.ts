@@ -1,10 +1,12 @@
 "use server";
 
 import { verifyAppCheckToken } from "@/lib/firebase-admin";
+import { extractPhotocardData } from "@/lib/imageOCR";
+import { searchTopicArticles } from "@/lib/newsRSS";
 
 export async function handleSearchSubmit(
     text: string | undefined,
-    imagelink: string | undefined,
+    imageLink: string | undefined,
     appCheckToken: string,
 ): Promise<{ reportId: string; error: boolean; errorMessage?: string }> {
     if (!appCheckToken) {
@@ -22,11 +24,14 @@ export async function handleSearchSubmit(
         return {
             error: true,
             reportId: "",
-            errorMessage: "Human verification failed 2. Refresh the page and try again.",
+            errorMessage: "Human verification failed. Refresh the page and try again.",
         };
     }
 
-    
+    if (imageLink) {
+        const imageExtractedData = await extractPhotocardData(imageLink);
+        const news = await searchTopicArticles(imageExtractedData.headline);
+    }
 
     return {
         error: false,

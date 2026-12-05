@@ -1,15 +1,14 @@
+import { Suspense } from "react";
 import { searchTopicArticles } from "@/lib/newsRSS";
 import { Avatar, Text, Card, Group, RingProgress } from "@mantine/core";
 import Link from "next/link";
 
-export default async function ShowReport() {
+async function ReportArticles() {
     const news = await searchTopicArticles("Sheikh Hasina Died in India");
-    console.log(news);
     return (
         <Group>
-            <h1>Extracted Articles on "Sheikh Hasina's Death in India"</h1>;
             {news.articles.map((article) => (
-                <Card display="flex">
+                <Card key={article.link} display="flex">
                     <Group>
                         <Group>
                             <Avatar
@@ -20,7 +19,7 @@ export default async function ShowReport() {
                             />
                             <b>{article.sourceName}</b>
                         </Group>
-                        <Text my={20} >{article.title}</Text>
+                        <Text my={20}>{article.title}</Text>
                         <Group>
                             <em>{article.pubDate}</em>
                             <Link href={article.link} target="_blank" rel="noopener noreferrer">
@@ -41,5 +40,16 @@ export default async function ShowReport() {
                 </Card>
             ))}
         </Group>
+    );
+}
+
+export default function ShowReport() {
+    return (
+        <>
+            <h1>Extracted Articles on &quot;Sheikh Hasina&apos;s Death in India&quot;</h1>
+            <Suspense fallback={<Text>Loading related articles...</Text>}>
+                <ReportArticles />
+            </Suspense>
+        </>
     );
 }

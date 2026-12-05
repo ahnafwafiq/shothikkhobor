@@ -1,11 +1,13 @@
 "use client";
-import { Alert, Container, Group } from "@mantine/core";
+import { Container, Group, SegmentedControl } from "@mantine/core";
 import { ThemeToggle } from "@Components/ThemeToggle";
 import { MainHeading } from "@Components/Typography/MainHeading";
 import { NewsCheckerInput } from "@/Components/NewsCheckerInput";
 import styles from "./page.module.css";
+import { useState } from "react";
 
 export default function Home() {
+    const [searchType, setSearchType] = useState<"factCheck" | "biasCheck">("factCheck")
 
     return (
         <>
@@ -14,7 +16,15 @@ export default function Home() {
             </Group>
             <Container component="main" className={styles.main}>
                 <MainHeading />
-                <NewsCheckerInput />
+                <SegmentedControl
+                    value={searchType}
+                    onChange={setSearchType}
+                    data={[
+                        { label: "Fact Checker", value: "factCheck" },
+                        { label: "Compare Bias", value: "biasCheck" },
+                    ]}
+                />
+                <NewsCheckerInput mode={searchType} />
             </Container>
         </>
     );

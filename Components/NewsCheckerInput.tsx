@@ -41,7 +41,7 @@ type ImageFilePickerWindow = Window & {
     }) => Promise<ImageFileHandle[]>;
 };
 
-export function NewsCheckerInput() {
+export function NewsCheckerInput({ mode }: { mode: "factCheck" | "biasCheck" }) {
     const storage = useStorage();
     const router = useRouter();
     const isMobile = useMediaQuery("(max-width: 48em)");
@@ -60,7 +60,7 @@ export function NewsCheckerInput() {
     const [inputMode, setInputMode] = useState<"url" | "image">("url");
     const [inputText, setInputText] = useState("");
 
-    async function handleSubmit(payload: { text?: string; imageUrl?: string }) {
+    async function handleFactCheckSubmit(payload: { text?: string; imageUrl?: string }) {
         setInputMode(payload.imageUrl ? "image" : "url");
         setErrorMessage("");
         setIsAnalyzing(true);
@@ -88,7 +88,7 @@ export function NewsCheckerInput() {
         event.preventDefault();
         const text = inputText.trim();
         if (!text || !isEnabled || isAnalyzing) return;
-        void handleSubmit({ text });
+        void handleFactCheckSubmit({ text });
     };
 
     const uploadImage = (file: File) => {
@@ -121,7 +121,7 @@ export function NewsCheckerInput() {
                 try {
                     const imageUrl = await getDownloadURL(uploadTask.snapshot.ref);
                     setUploadPercentage(100);
-                    await handleSubmit({ imageUrl });
+                    await handleFactCheckSubmit({ imageUrl });
                 } catch (error) {
                     console.error("Could not retrieve the uploaded image URL:", error);
                     setErrorMessage("Could not prepare the uploaded image. Please try again.");
@@ -230,10 +230,10 @@ export function NewsCheckerInput() {
                     size="md"
                     leftSection={<FaSearch />}
                     rightSectionPointerEvents="all"
-                    rightSectionWidth={inputText.trim() ? 80 : 40}
+                    rightSectionWidth={inputText.trim() && mode === "factCheck" ? 80 : 40}
                     rightSection={
                         <Group gap={4} wrap="nowrap">
-                            {isMobile ? (
+                            {isMobile && mode === "factCheck" ? (
                                 <Menu position="bottom-end">
                                     <Menu.Target>{imageSearchAction}</Menu.Target>
                                     <Menu.Dropdown>
@@ -258,7 +258,7 @@ export function NewsCheckerInput() {
                                     </Menu.Dropdown>
                                 </Menu>
                             ) : (
-                                imageSearchAction
+                                mode === "factCheck" ? imageSearchAction : null
                             )}
                             {inputText.trim() && (
                                 <ActionIcon
@@ -331,7 +331,12 @@ export function NewsCheckerInput() {
             )}
             <AnalyzingModal opened={isAnalyzing} mode={inputMode} />
             {errorMessage && (
-                <Notification onClose={() => setErrorMessage("")}icon={<IoIosClose />} color="red" title="Something Went Wrong!">
+                <Notification
+                    onClose={() => setErrorMessage("")}
+                    icon={<IoIosClose />}
+                    color="red"
+                    title="Something Went Wrong!"
+                >
                     {errorMessage}
                 </Notification>
             )}
