@@ -8,6 +8,7 @@ import { useState } from "react";
 
 export default function Home() {
     const [searchType, setSearchType] = useState<"factCheck" | "biasCheck">("factCheck")
+    const [isInputBusy, setInputBusy] = useState(false)
 
     return (
         <>
@@ -19,12 +20,13 @@ export default function Home() {
                 <SegmentedControl
                     value={searchType}
                     onChange={setSearchType}
+                    disabled={isInputBusy}
                     data={[
                         { label: "Fact Checker", value: "factCheck" },
                         { label: "Compare Bias", value: "biasCheck" },
                     ]}
                 />
-                <NewsCheckerInput mode={searchType} />
+                <NewsCheckerInput mode={searchType} onBusyChange={setInputBusy} />
             </Container>
         </>
     );

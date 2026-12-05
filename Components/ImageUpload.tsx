@@ -29,7 +29,7 @@ type ImageUploadProps = {
     mode: "factCheck" | "biasCheck";
     isEnabled: boolean;
     isAnalyzing: boolean;
-    inputMode: "url" | "image";
+    inputMode: "text" | "image";
     onImageSubmit: (imageUrl: string) => void;
     onUploadStateChange: (isEnabled: boolean) => void;
     onError: (message: string) => void;

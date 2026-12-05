@@ -2,40 +2,74 @@
 
 import { ActionIcon, Group, Input, Notification } from "@mantine/core";
 import { getToken } from "firebase/app-check";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { FaSearch } from "react-icons/fa";
 import { IoIosClose, IoIosSend } from "react-icons/io";
 import { AnalyzingModal } from "./AnalyzingModal";
 import { ImageUpload } from "./ImageUpload";
-import { handleSearchSubmit } from "@/app/actions";
+import { handleFactCheckSubmitServer } from "@/app/factCheckAction";
+import { handleBiasCheckSubmitServer } from "@/app/biasCheckAction";
 import { getFirebaseAppCheck } from "@/Components/FirebaseWrapper";
 import { useRouter } from "next/navigation";
 
-export function NewsCheckerInput({ mode }: { mode: "factCheck" | "biasCheck" }) {
+export function NewsCheckerInput({
+    mode,
+    onBusyChange,
+}: {
+    mode: "factCheck" | "biasCheck";
+    onBusyChange?: (isBusy: boolean) => void;
+}) {
     const router = useRouter();
 
     // State Variable(s)
     const [isEnabled, setEnabled] = useState(true);
     const [errorMessage, setErrorMessage] = useState("");
     const [isAnalyzing, setIsAnalyzing] = useState(false);
-    const [inputMode, setInputMode] = useState<"url" | "image">("url");
+    const [inputMode, setInputMode] = useState<"image" | "text">("text");
     const [inputText, setInputText] = useState("");
 
+    useEffect(() => {
+        onBusyChange?.(!isEnabled || isAnalyzing);
+    }, [isEnabled, isAnalyzing, onBusyChange]);
+
     async function handleFactCheckSubmit(payload: { text?: string; imageUrl?: string }) {
-        setInputMode(payload.imageUrl ? "image" : "url");
+        setInputMode(payload.imageUrl ? "image" : "text");
         setErrorMessage("");
         setIsAnalyzing(true);
 
         try {
             const { token } = await getToken(getFirebaseAppCheck());
-            const res = await handleSearchSubmit(payload.text, payload.imageUrl, token);
+            const res = await handleFactCheckSubmitServer(payload.text, payload.imageUrl, token);
             if (res.error) {
                 setErrorMessage(res.errorMessage ?? "Could not analyze the submitted news.");
                 setIsAnalyzing(false);
                 setEnabled(true);
                 return;
             }
-            router.push(`/report/${res.reportId}`);
+            router.push(`/factCheckReport/${res.reportId}`);
+            // Intentionally keep isAnalyzing = true until route transition unmounts this page
+        } catch (error) {
+            console.error("News analysis failed:", error);
+            setErrorMessage("Could not analyze the submitted news. Please try again.");
+            setIsAnalyzing(false);
+            setEnabled(true);
+        }
+    }
+
+    async function handleBiasCheckSubmit(payload: { text?: string; }) {
+        setInputMode("text");
+        setErrorMessage("");
+        setIsAnalyzing(true);
+        try {
+            const { token } = await getToken(getFirebaseAppCheck());
+            const res = await handleBiasCheckSubmitServer(payload.text, token);
+            if (res.error) {
+                setErrorMessage(res.errorMessage ?? "Could not analyze the submitted news.");
+                setIsAnalyzing(false);
+                setEnabled(true);
+                return;
+            }
+            router.push(`/biasReport/${res.reportId}`);
             // Intentionally keep isAnalyzing = true until route transition unmounts this page
         } catch (error) {
             console.error("News analysis failed:", error);
@@ -49,7 +83,11 @@ export function NewsCheckerInput({ mode }: { mode: "factCheck" | "biasCheck" }) 
         event.preventDefault();
         const text = inputText.trim();
         if (!text || !isEnabled || isAnalyzing) return;
-        void handleFactCheckSubmit({ text });
+        if (mode === "factCheck") {
+            void handleFactCheckSubmit({ text });
+        } else if (mode === "biasCheck") {
+            void handleBiasCheckSubmit({ text })
+        }
     };
 
     return (
@@ -66,8 +104,16 @@ export function NewsCheckerInput({ mode }: { mode: "factCheck" | "biasCheck" }) 
                 <>
                     <form onSubmit={handleTextSubmit} style={{ width: "100%", maxWidth: 640 }}>
                         <Input
-                            placeholder="Type a Headline, Link or Upload a Photo Card"
-                            aria-label="Type a Headline, Link or Upload a Photo Card"
+                            placeholder={
+                                mode === "factCheck"
+                                    ? "Type a Headline, Link or Upload a Photo Card"
+                                    : "Type a Headline or Paste a Link"
+                            }
+                            aria-label={
+                                mode === "factCheck"
+                                    ? "Type a Headline, Link or Upload a Photo Card"
+                                    : "Type a Headline or Paste a Link"
+                            }
                             size="md"
                             leftSection={<FaSearch />}
                             rightSectionPointerEvents="all"

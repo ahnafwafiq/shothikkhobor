@@ -4,7 +4,7 @@ import { verifyAppCheckToken } from "@/lib/firebase-admin";
 import { extractPhotocardData } from "@/lib/imageOCR";
 import { searchTopicArticles } from "@/lib/newsRSS";
 
-export async function handleSearchSubmit(
+export async function handleFactCheckSubmitServer(
     text: string | undefined,
     imageLink: string | undefined,
     appCheckToken: string,
@@ -38,3 +38,4 @@ export async function handleSearchSubmit(
         reportId: "",
     };
 }
+

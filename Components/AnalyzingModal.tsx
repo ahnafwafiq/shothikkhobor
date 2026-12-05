@@ -6,12 +6,12 @@ import { NewsScanAnimation, NewsScanColors, VerdictType } from "./NewsScanAnimat
 
 interface AnalyzingModalProps {
     opened: boolean;
-    mode?: "url" | "image";
+    mode?: "text" | "image";
     colors?: NewsScanColors;
 }
 
 const STEPS_BY_MODE = {
-    url: [
+    text: [
         "Reading submitted article...",
         "Cross-checking reputed Bangladeshi outlets...",
         "Analyzing factual corroboration & framing bias...",
@@ -31,7 +31,7 @@ function AnalyzingModalContent({
     mode,
     colors,
 }: {
-    mode: "url" | "image";
+    mode: "text" | "image";
     colors?: NewsScanColors;
 }) {
     const [stepIdx, setStepIdx] = useState(0);
@@ -65,7 +65,7 @@ function AnalyzingModalContent({
     );
 }
 
-export function AnalyzingModal({ opened, mode = "url", colors }: AnalyzingModalProps) {
+export function AnalyzingModal({ opened, mode = "text", colors }: AnalyzingModalProps) {
     return (
         <Modal
             opened={opened}
