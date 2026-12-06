@@ -35,6 +35,7 @@ export interface ArticleBiasDetail {
     overallSummary: string;
     refinedBiasScore: number;
     refinedSide: BiasSide;
+    publishedDate?: string | null;
     fetchBlocked?: boolean; // Graceful fallback if Cloudflare blocks scraping
 }
 

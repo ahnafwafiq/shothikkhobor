@@ -214,6 +214,7 @@ const articleBiasSchema = {
 async function fetchCleanArticle(rssUrl: string): Promise<{
     decodedUrl: string;
     title: string;
+    publishedDate: string | null;
     paragraphs: string[];
     blocked: boolean;
 }> {
@@ -245,11 +246,12 @@ async function fetchCleanArticle(rssUrl: string): Promise<{
         clearTimeout(timeout);
 
         if (!htmlRes.ok) {
-            return { decodedUrl, title: "", paragraphs: [], blocked: true };
+            return { decodedUrl, title: "", publishedDate: null, paragraphs: [], blocked: true };
         }
 
         const html = await htmlRes.text();
         const { document } = parseHTML(html);
+        const publishedDate = extractPublishedDate(document as unknown as Document);
         const reader = new Readability(document as unknown as Document);
         const parsed = reader.parse();
 
@@ -260,18 +262,54 @@ async function fetchCleanArticle(rssUrl: string): Promise<{
             .filter((p) => p.length > 35);
 
         if (paragraphs.length === 0) {
-            return { decodedUrl, title: parsed?.title || "", paragraphs: [], blocked: true };
+            return {
+                decodedUrl,
+                title: parsed?.title || "",
+                publishedDate,
+                paragraphs: [],
+                blocked: true,
+            };
         }
 
         return {
             decodedUrl,
             title: parsed?.title || "",
+            publishedDate,
             paragraphs: paragraphs.slice(0, 30), // Cap length for clean rendering & token speed
             blocked: false,
         };
     } catch {
-        return { decodedUrl, title: "", paragraphs: [], blocked: true };
+        return { decodedUrl, title: "", publishedDate: null, paragraphs: [], blocked: true };
     }
+}
+
+function extractPublishedDate(document: Document): string | null {
+    const selectors = [
+        'meta[property="article:published_time"]',
+        'meta[property="og:published_time"]',
+        'meta[name="pubdate"]',
+        'meta[name="publishdate"]',
+        'meta[name="date"]',
+        'meta[name="parsely-pub-date"]',
+        '[itemprop="datePublished"]',
+        "time[datetime]",
+    ];
+
+    for (const selector of selectors) {
+        const element = document.querySelector(selector);
+        const value =
+            element?.getAttribute("content") ??
+            element?.getAttribute("datetime") ??
+            element?.textContent?.trim();
+        if (!value) continue;
+
+        const timestamp = Date.parse(value);
+        if (Number.isNaN(timestamp)) continue;
+
+        return new Date(timestamp).toISOString();
+    }
+
+    return null;
 }
 
 export async function checkArticleBiasAction(
@@ -346,6 +384,7 @@ STRICT RULES FOR loadedPhrases:
         overallSummary: aiResult.overallSummary,
         refinedBiasScore: Math.max(-100, Math.min(100, Math.round(aiResult.refinedBiasScore))),
         refinedSide: aiResult.refinedSide,
+        publishedDate: fetched.publishedDate ?? (outlet.pubDate || null),
         fetchBlocked: fetched.blocked,
     };
 

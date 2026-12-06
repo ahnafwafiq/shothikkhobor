@@ -93,8 +93,8 @@ export function BiasSpectrumGraph({
                 outlet.side === "sideA"
                   ? classes.pinSideA
                   : outlet.side === "sideB"
-                  ? classes.pinSideB
-                  : classes.pinNeutral;
+                    ? classes.pinSideB
+                    : classes.pinNeutral;
 
               return (
                 <Tooltip
@@ -105,12 +105,9 @@ export function BiasSpectrumGraph({
                   label={
                     <Stack gap={2}>
                       <Text size="xs" fw={700}>
-                        {outlet.sourceName} ({outlet.biasScore > 0 ? `+${outlet.biasScore}` : outlet.biasScore})
+                        {outlet.sourceName}
                       </Text>
                       <Text size="xs">{outlet.shortReason}</Text>
-                      <Text size="xs" c="gray.4">
-                        Click to inspect loaded phrases
-                      </Text>
                     </Stack>
                   }
                 >

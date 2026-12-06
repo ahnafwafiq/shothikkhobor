@@ -57,12 +57,10 @@ export function BiasReportView({ report }: { report: BiasReport }) {
             <Stack gap="xl">
                 {/* 1. Headline on Top */}
                 <Stack gap={6}>
-                    <Badge variant="light" color="#223E59" w="fit-content">
+                    <Badge variant="light" w="fit-content">
                         Shothik Khobor · Bias Analysis
                     </Badge>
-                    <Title order={2} c="#223E59">
-                        {report.queryHeadline}
-                    </Title>
+                    <Title order={2}>{report.queryHeadline}</Title>
                 </Stack>
 
                 {/* 2. Bias Graph + Accuracy Meter */}
@@ -105,9 +103,7 @@ export function BiasReportView({ report }: { report: BiasReport }) {
 
                 {/* 3. Outlet Coverage List with Lazy "Check Bias" Button */}
                 <Stack gap="sm">
-                    <Title order={3} c="#223E59">
-                        Media Coverage ({report.outlets.length} Outlets)
-                    </Title>
+                    <Title order={3}>Media Coverage ({report.outlets.length} Outlets)</Title>
 
                     {report.outlets.map((outlet) => {
                         const sideLabel =
@@ -136,7 +132,7 @@ export function BiasReportView({ report }: { report: BiasReport }) {
                                         align="flex-start"
                                         wrap="nowrap"
                                         gap="md"
-                                        style={{ flex: 1 }}
+                                        style={{ flex: 1, minWidth: 0 }}
                                     >
                                         <Avatar
                                             src={outlet.sourceLogoUrl}
@@ -144,12 +140,33 @@ export function BiasReportView({ report }: { report: BiasReport }) {
                                             radius="md"
                                             size="md"
                                         />
-                                        <Stack gap={4} style={{ flex: 1 }}>
+                                        <Stack gap={4} style={{ flex: 1, minWidth: 0 }}>
                                             <Group gap="xs">
                                                 <Text fw={700} size="sm">
                                                     {outlet.sourceName}
                                                 </Text>
-                                                <Badge size="xs" color={sideColor} variant="light">
+                                                <Badge
+                                                    size="xs"
+                                                    color={sideColor}
+                                                    variant="light"
+                                                    styles={{
+                                                        root: {
+                                                            height: "auto",
+                                                            minHeight: "var(--badge-height)",
+                                                            maxWidth: "100%",
+                                                            paddingBlock: 4,
+                                                            lineHeight: 1.3,
+                                                            whiteSpace: "normal",
+                                                            overflow: "visible",
+                                                        },
+                                                        label: {
+                                                            whiteSpace: "normal",
+                                                            overflow: "visible",
+                                                            overflowWrap: "anywhere",
+                                                            textOverflow: "clip",
+                                                        },
+                                                    }}
+                                                >
                                                     {sideLabel}
                                                 </Badge>
                                                 {outlet.isReputed && (
@@ -169,14 +186,11 @@ export function BiasReportView({ report }: { report: BiasReport }) {
 
                                     <Button
                                         variant={cachedDetails[outlet.id] ? "light" : "filled"}
-                                        color="#223E59"
                                         radius="md"
                                         size="sm"
                                         onClick={() => handleCheckBias(outlet)}
                                     >
-                                        {cachedDetails[outlet.id]
-                                            ? "View Highlighted Bias"
-                                            : "Check Bias"}
+                                        Check Bias
                                     </Button>
                                 </Group>
                             </Card>

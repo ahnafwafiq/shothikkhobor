@@ -4,17 +4,18 @@ import React from "react";
 import {
     Alert,
     Anchor,
+    Avatar,
     Badge,
-    Center,
     Divider,
     Group,
-    Loader,
     Modal,
+    Skeleton,
     Stack,
     Text,
     Title,
     Tooltip,
 } from "@mantine/core";
+import { useMediaQuery } from "@mantine/hooks";
 import type {
     ArticleBiasDetail,
     BiasCategory,
@@ -36,6 +37,18 @@ interface BiasArticleModalProps {
 
 function escapeRegExp(str: string) {
     return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function formatPublishedDate(value: string | null | undefined) {
+    if (!value) return "Publication date unavailable";
+
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return value;
+
+    return new Intl.DateTimeFormat(undefined, {
+        dateStyle: "medium",
+        timeZone: "UTC",
+    }).format(date);
 }
 
 function renderHighlightedParagraph(
@@ -108,15 +121,18 @@ export function BiasArticleModal({
     sideA,
     sideB,
 }: BiasArticleModalProps) {
+    const isMobile = useMediaQuery("(max-width: 48em)");
+
     return (
         <Modal
             opened={opened}
             onClose={onClose}
             size="lg"
-            radius="lg"
+            radius={isMobile ? 0 : "lg"}
+            fullScreen={isMobile}
             title={
                 <Group gap="xs">
-                    <Text fw={700}>{outlet?.sourceName ?? "Article Bias Check"}</Text>
+                    <Text fw={700}>Article Bias Check</Text>
                     {detail && (
                         <Badge
                             variant="light"
@@ -139,14 +155,50 @@ export function BiasArticleModal({
             }
         >
             {loading && (
-                <Center py={56}>
-                    <Stack align="center" gap="sm">
-                        <Loader color="#223E59" />
-                        <Text size="sm" c="dimmed">
-                            Fetching full article & scanning for loaded phrases...
-                        </Text>
+                <Stack gap="md">
+                    <Skeleton height={32} width="82%" />
+
+                    <Group justify="space-between" align="center" wrap="nowrap">
+                        <Group gap="xs" wrap="nowrap" style={{ minWidth: 0 }}>
+                            <Skeleton circle height={36} width={36} />
+                            <Skeleton height={14} width={132} />
+                        </Group>
+                        <Skeleton height={14} width={112} />
+                    </Group>
+
+                    <Alert color="blue" variant="light" title="Framing Summary">
+                        <Stack gap="xs">
+                            <Skeleton height={12} />
+                            <Skeleton height={12} width="92%" />
+                        </Stack>
+                    </Alert>
+
+                    <Group gap="xs">
+                        <Skeleton height={22} width={118} radius="xl" />
+                        <Skeleton height={22} width={118} radius="xl" />
+                        <Skeleton height={22} width={106} radius="xl" />
+                        <Skeleton height={12} width={176} ml="auto" />
+                    </Group>
+
+                    <Divider />
+
+                    <Stack gap="sm" className={classes.articleBody}>
+                        {[0, 1, 2].map((paragraph) => (
+                            <Stack gap="xs" key={paragraph}>
+                                <Skeleton height={14} />
+                                <Skeleton height={14} width="94%" />
+                                <Skeleton height={14} width={paragraph === 2 ? "58%" : "86%"} />
+                            </Stack>
+                        ))}
                     </Stack>
-                </Center>
+
+                    <Divider />
+
+                    <Group justify="space-between">
+                        <Skeleton height={12} width={164} />
+                        <Skeleton height={14} width={118} />
+                    </Group>
+                </Stack>
             )}
 
             {!loading && error && (
@@ -157,6 +209,25 @@ export function BiasArticleModal({
 
             {!loading && detail && (
                 <Stack gap="md">
+                    <Title order={2}>{detail.articleTitle}</Title>
+
+                    <Group justify="space-between" align="center" wrap="nowrap">
+                        <Group gap="xs" wrap="nowrap" style={{ minWidth: 0 }}>
+                            <Avatar
+                                src={outlet?.sourceLogoUrl}
+                                name={outlet?.sourceName}
+                                size="sm"
+                                radius="xl"
+                            />
+                            <Text fw={600} size="sm" style={{ overflowWrap: "anywhere" }}>
+                                {outlet?.sourceName ?? "Unknown outlet"}
+                            </Text>
+                        </Group>
+                        <Text size="sm" c="dimmed" ta="right" style={{ flexShrink: 0 }}>
+                            {formatPublishedDate(detail.publishedDate ?? outlet?.pubDate)}
+                        </Text>
+                    </Group>
+
                     {detail.fetchBlocked && (
                         <Alert color="yellow" variant="light">
                             This publisher blocked automated article fetching. Showing
@@ -175,13 +246,13 @@ export function BiasArticleModal({
 
                     <Group gap="xs">
                         <Badge color="red" variant="light" size="sm">
-                            Red = {sideA.name} framing
+                            Red: {sideA.name} framing
                         </Badge>
                         <Badge color="blue" variant="light" size="sm">
-                            Blue = {sideB.name} framing
+                            Blue: {sideB.name} framing
                         </Badge>
                         <Badge color="yellow" variant="light" size="sm">
-                            Amber = Sensational
+                            Amber: Sensational
                         </Badge>
                         <Text size="xs" c="dimmed" ml="auto">
                             Hover highlighted phrases to see why
@@ -191,8 +262,6 @@ export function BiasArticleModal({
                     <Divider />
 
                     {/* Article Body with Inline Highlighted Loaded Phrases */}
-                    <Title order={4}>{detail.articleTitle}</Title>
-
                     <Stack gap="sm" className={classes.articleBody}>
                         {detail.paragraphs.map((p, i) => (
                             <Text key={i}>
