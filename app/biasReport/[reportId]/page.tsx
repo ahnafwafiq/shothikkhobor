@@ -12,7 +12,10 @@ export default async function BiasReportPage({
     const reportSnap = await reportRef.get();
 
     if (!reportSnap.exists) throw new Error("Report not found.");
-    const report = reportSnap.data() as BiasReport;
+    const report: BiasReport = {
+        id: reportSnap.id,
+        ...(reportSnap.data() as Omit<BiasReport, "id">),
+    };
 
     return <BiasReportView report={report} />;
 }

@@ -163,7 +163,7 @@ function getBiasCheckErrorMessage(error: unknown): string {
     if (
         message.includes("RESOURCE_EXHAUSTED") ||
         message.includes("prepayment credits are depleted") ||
-        message.includes("status\":402")
+        message.includes('status":402')
     ) {
         return "The AI analysis service is temporarily unavailable because its usage credits are depleted. Please try again later.";
     }
@@ -278,6 +278,9 @@ export async function checkArticleBiasAction(
     reportId: string,
     outletId: string,
 ): Promise<ArticleBiasDetail> {
+    if (!reportId?.trim()) {
+        throw new Error("Missing reportId. Make sure report.id is passed from page.tsx.");
+    }
     const docRef = adminDb.collection("biasReports").doc(reportId);
     const snap = await docRef.get();
     if (!snap.exists) throw new Error("Report not found.");
