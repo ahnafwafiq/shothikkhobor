@@ -1,0 +1,30 @@
+.highlight {
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-weight: 600;
+  cursor: help;
+  border-bottom: 2px solid transparent;
+}
+
+.highlightSideA {
+  background-color: #fee2e2;
+  color: #991b1b;
+  border-bottom-color: #dc2626;
+}
+
+.highlightSideB {
+  background-color: #dbeafe;
+  color: #1e40af;
+  border-bottom-color: #2563eb;
+}
+
+.highlightNeutral {
+  background-color: #fef3c7;
+  color: #92400e;
+  border-bottom-color: #d97706;
+}
+
+.articleBody {
+  line-height: 1.85;
+  font-size: 0.98rem;
+}

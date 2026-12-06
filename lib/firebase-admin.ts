@@ -4,6 +4,7 @@ import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { applicationDefault, cert, getApps, initializeApp } from "firebase-admin/app";
 import { getAppCheck } from "firebase-admin/app-check";
+import {getFirestore} from "firebase-admin/firestore"
 
 const localServiceAccountPath = resolve(
     process.cwd(),
@@ -23,6 +24,8 @@ export const adminApp =
     initializeApp({ credential: adminCredential, projectId }, appName);
 
 const firebaseAdminAppCheck = getAppCheck(adminApp);
+
+export const adminDb = getFirestore(adminApp)
 
 export async function verifyAppCheckToken(token: string): Promise<void> {
     await firebaseAdminAppCheck.verifyToken(token);

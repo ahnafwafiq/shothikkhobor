@@ -56,7 +56,7 @@ export function NewsCheckerInput({
         }
     }
 
-    async function handleBiasCheckSubmit(payload: { text?: string; }) {
+    async function handleBiasCheckSubmit(payload: { text: string; }) {
         setInputMode("text");
         setErrorMessage("");
         setIsAnalyzing(true);

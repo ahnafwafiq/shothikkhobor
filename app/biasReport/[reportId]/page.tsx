@@ -1,8 +1,18 @@
+import { BiasReportView } from "@/Components/BiasReportView";
+import { adminDb } from "@/lib/firebase-admin";
+import { BiasReport } from "@/types/biasReport";
+
 export default async function BiasReportPage({
     params,
 }: {
     params: Promise<{ reportId: string }>;
 }) {
     const { reportId } = await params;
-    return <div></div>;
+    const reportRef = adminDb.collection("biasReports").doc(reportId);
+    const reportSnap = await reportRef.get();
+
+    if (!reportSnap.exists) throw new Error("Report not found.");
+    const report = reportSnap.data() as BiasReport;
+
+    return <BiasReportView report={report} />;
 }
