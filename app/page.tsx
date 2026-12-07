@@ -7,14 +7,11 @@ import styles from "./page.module.css";
 import { useState } from "react";
 
 export default function Home() {
-    const [searchType, setSearchType] = useState<"factCheck" | "biasCheck">("factCheck")
+    const [searchType, setSearchType] = useState<"factCheck" | "biasCheck">("biasCheck")
     const [isInputBusy, setInputBusy] = useState(false)
 
     return (
         <>
-            <Group justify="flex-end" p="md">
-                <ThemeToggle />
-            </Group>
             <Container component="main" className={styles.main}>
                 <MainHeading />
                 <SegmentedControl
@@ -22,8 +19,8 @@ export default function Home() {
                     onChange={setSearchType}
                     disabled={isInputBusy}
                     data={[
-                        { label: "Fact Checker", value: "factCheck" },
                         { label: "Compare Bias", value: "biasCheck" },
+                        { label: "Fact Checker", value: "factCheck" },
                     ]}
                 />
                 <NewsCheckerInput mode={searchType} onBusyChange={setInputBusy} />

@@ -9,6 +9,7 @@ import {
     Divider,
     Group,
     Modal,
+    Popover,
     Skeleton,
     Stack,
     Text,
@@ -51,11 +52,63 @@ function formatPublishedDate(value: string | null | undefined) {
     }).format(date);
 }
 
+interface HighlightedPhraseProps {
+    text: string;
+    className: string;
+    label: React.ReactNode;
+    isMobile: boolean;
+}
+
+function HighlightedPhrase({ text, className, label, isMobile }: HighlightedPhraseProps) {
+    const handleKeyDown = (event: React.KeyboardEvent<HTMLSpanElement>) => {
+        if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            event.currentTarget.click();
+        }
+    };
+
+    if (isMobile) {
+        return (
+            <Popover position="top" width={260} withArrow middlewares={{ inline: true }}>
+                <Popover.Target>
+                    <span
+                        className={className}
+                        role="button"
+                        tabIndex={0}
+                        onKeyDown={handleKeyDown}
+                    >
+                        {text}
+                    </span>
+                </Popover.Target>
+                <Popover.Dropdown>
+                    <Stack gap={2}>{label}</Stack>
+                </Popover.Dropdown>
+            </Popover>
+        );
+    }
+
+    return (
+        <Tooltip
+            inline
+            events={{ hover: true, focus: true, touch: false }}
+            multiline
+            w={260}
+            withArrow
+            label={label}
+        >
+            <span className={className} tabIndex={0}>
+                {text}
+            </span>
+        </Tooltip>
+    );
+}
+
 function renderHighlightedParagraph(
     paragraph: string,
     phrases: LoadedPhrase[],
     sideAName: string,
     sideBName: string,
+    isMobile: boolean,
 ) {
     if (!phrases.length) return paragraph;
 
@@ -91,22 +144,20 @@ function renderHighlightedParagraph(
                   : "Sensational / Loaded";
 
         return (
-            <Tooltip
+            <HighlightedPhrase
                 key={idx}
-                multiline
-                w={260}
-                withArrow
+                text={part}
+                className={`${classes.highlight} ${colorClass}`}
+                isMobile={isMobile}
                 label={
-                    <Stack gap={2}>
+                    <>
                         <Text size="xs" fw={700}>
                             {sideLabel}
                         </Text>
                         <Text size="xs">{match.reason}</Text>
-                    </Stack>
+                    </>
                 }
-            >
-                <span className={`${classes.highlight} ${colorClass}`}>{part}</span>
-            </Tooltip>
+            />
         );
     });
 }
@@ -252,10 +303,12 @@ export function BiasArticleModal({
                             Blue: {sideB.name} framing
                         </Badge>
                         <Badge color="yellow" variant="light" size="sm">
-                            Amber: Sensational
+                            Yellow: Sensational
                         </Badge>
                         <Text size="xs" c="dimmed" ml="auto">
-                            Hover highlighted phrases to see why
+                            {isMobile
+                                ? "Tap highlighted phrases to see why"
+                                : "Hover highlighted phrases to see why"}
                         </Text>
                     </Group>
 
@@ -270,6 +323,7 @@ export function BiasArticleModal({
                                     detail.loadedPhrases,
                                     sideA.name,
                                     sideB.name,
+                                    isMobile,
                                 )}
                             </Text>
                         ))}

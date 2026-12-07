@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono, Noto_Sans_Bengali } from "next/font/google";
 import "./globals.css";
-import icon from "@/public/favicon.ico"
-import { mantineHtmlProps } from "@mantine/core";
+import icon from "@/public/favicon.ico";
+import { Group, mantineHtmlProps } from "@mantine/core";
 import MantineWrapper, { MantineColorSchemeScript } from "@Components/MantineWrappper";
 import FirebaseWrapper from "@/Components/FirebaseWrapper";
+import { ThemeToggle } from "@/Components/ThemeToggle";
+import Navbar from "@/Components/Navbar";
 
 const geistSans = Geist({
     variable: "--font-geist-sans",
@@ -39,7 +41,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             </head>
             <body>
                 <FirebaseWrapper>
-                    <MantineWrapper>{children}</MantineWrapper>
+                    <MantineWrapper>
+                        <Navbar/>
+                        {children}
+                    </MantineWrapper>
                 </FirebaseWrapper>
             </body>
         </html>

@@ -78,7 +78,7 @@ export function BiasReportView({ report }: { report: BiasReport }) {
                         <Card withBorder radius="lg" padding="lg" h="100%">
                             <Stack align="center" justify="center" gap="sm" h="100%">
                                 <Text fw={700} size="sm" c="dimmed" tt="uppercase">
-                                    News Accuracy Meter
+                                    News Accuracy
                                 </Text>
                                 <RingProgress
                                     size={150}
@@ -185,7 +185,7 @@ export function BiasReportView({ report }: { report: BiasReport }) {
                                     </Group>
 
                                     <Button
-                                        variant={cachedDetails[outlet.id] ? "light" : "filled"}
+                                        variant="light"
                                         radius="md"
                                         size="sm"
                                         onClick={() => handleCheckBias(outlet)}
