@@ -147,7 +147,7 @@ export function NewsCheckerInput({
                             onClose={() => setErrorMessage("")}
                             icon={<IoIosClose />}
                             color="red"
-                            title="Something Went Wrong!"
+                            title="Opps!"
                         >
                             {errorMessage}
                         </Notification>

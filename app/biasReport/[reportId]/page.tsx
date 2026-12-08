@@ -1,12 +1,12 @@
+import { Suspense } from "react";
+import { io } from "next/cache";
 import { BiasReportView } from "@/Components/BiasReportView";
+import { BiasReportSkeleton } from "@/Components/BiasReportSkeleton";
 import { adminDb } from "@/lib/firebase-admin";
-import { BiasReport } from "@/types/biasReport";
+import type { BiasReport } from "@/types/biasReport";
 
-export default async function BiasReportPage({
-    params,
-}: {
-    params: Promise<{ reportId: string }>;
-}) {
+async function BiasReportContent({ params }: { params: Promise<{ reportId: string }> }) {
+    await io();
     const { reportId } = await params;
     const reportRef = adminDb.collection("biasReports").doc(reportId);
     const reportSnap = await reportRef.get();
@@ -18,4 +18,12 @@ export default async function BiasReportPage({
     };
 
     return <BiasReportView report={report} />;
+}
+
+export default function BiasReportPage({ params }: { params: Promise<{ reportId: string }> }) {
+    return (
+        <Suspense fallback={<BiasReportSkeleton />}>
+            <BiasReportContent params={params} />
+        </Suspense>
+    );
 }

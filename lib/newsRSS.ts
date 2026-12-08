@@ -12,6 +12,7 @@ export interface RssArticle {
     sourceDomain: string;
     sourceLogoUrl: string;
     isReputed: boolean;
+    isProvidedArticle?: boolean;
     language: "bn" | "en";
     relevanceScore: number;
 }
@@ -21,6 +22,8 @@ export interface SearchTopicOptions {
     timeWindow?: string | null;
     /** Max total articles to return (default: 20) */
     maxResults?: number;
+    /** Skip RSS lookup unless AI headline validation succeeds (default: false) */
+    requireHeadlineValidation?: boolean;
 }
 
 // Keyed by domain so both "প্রথম আলো" and "Prothom Alo" match cleanly
@@ -123,6 +126,8 @@ const STOPWORDS = new Set([
 ]);
 
 interface ExpandedQueries {
+    isValidNewsHeadline: boolean;
+    headlineValidationSucceeded: boolean;
     bnSpecific: string;
     bnBroad: string;
     enSpecific: string;
@@ -135,16 +140,34 @@ interface ExpandedQueries {
  * so differently worded headlines about the same story still show up.
  */
 async function expandHeadlineQueries(headline: string): Promise<ExpandedQueries> {
+    if (tokenize(headline).length < 2 || headline.trim().length < 12) {
+        return {
+            isValidNewsHeadline: false,
+            headlineValidationSucceeded: true,
+            bnSpecific: "",
+            bnBroad: "",
+            enSpecific: "",
+            enBroad: "",
+            keywords: [],
+        };
+    }
+
     try {
         const response = await ai.models.generateContent({
             model: "gemini-3.5-flash-lite",
             contents: `
-        Given this news headline (which may be in Bangla, English, or Banglish):
+            First decide whether this input is a coherent, genuine news headline describing a
+            specific real-world event or claim. It may be in Bangla, English, or Banglish.
+            Set isValidNewsHeadline to false for gibberish, random words, incomplete fragments,
+            generic topics with no event, non-news text, or instructions. Do not invent a
+            headline or event to make invalid input seem valid.
+
+            INPUT:
         "${headline}"
 
-        Generate concise Google News search queries in BOTH Bangla and English
-        that will find all articles about this exact same news event even if
-        other outlets phrased the headline differently.
+            If invalid, set every query and keywords to an empty value. Otherwise, generate
+            concise Google News search queries in BOTH Bangla and English that will find
+            articles about this exact same news event even if other outlets phrased it differently.
 
         Rules:
         - Strip sensational adjectives, quotes, and filler words.
@@ -158,25 +181,34 @@ async function expandHeadlineQueries(headline: string): Promise<ExpandedQueries>
                 responseSchema: {
                     type: Type.OBJECT,
                     properties: {
+                        isValidNewsHeadline: { type: Type.BOOLEAN },
                         bnSpecific: { type: Type.STRING },
                         bnBroad: { type: Type.STRING },
                         enSpecific: { type: Type.STRING },
                         enBroad: { type: Type.STRING },
                         keywords: { type: Type.ARRAY, items: { type: Type.STRING } },
                     },
-                    required: ["bnSpecific", "bnBroad", "enSpecific", "enBroad", "keywords"],
+                    required: [
+                        "isValidNewsHeadline",
+                        "bnSpecific",
+                        "bnBroad",
+                        "enSpecific",
+                        "enBroad",
+                        "keywords",
+                    ],
                 },
             },
         });
 
         const parsed = JSON.parse(response.text!) as ExpandedQueries;
-        return parsed;
+        return { ...parsed, headlineValidationSucceeded: true };
     } catch {
-        // Deterministic fallback if the AI call fails
         const tokens = tokenize(headline);
         const specific = tokens.slice(0, 5).join(" ") || headline;
         const broad = tokens.slice(0, 3).join(" ") || headline;
         return {
+            isValidNewsHeadline: true,
+            headlineValidationSucceeded: false,
             bnSpecific: specific,
             bnBroad: broad,
             enSpecific: specific,
@@ -318,10 +350,16 @@ export async function searchTopicArticles(
     queriesUsed: ExpandedQueries;
     articles: RssArticle[];
 }> {
-    const { timeWindow = "30d", maxResults = 20 } = options;
+    const { timeWindow = "30d", maxResults = 20, requireHeadlineValidation = false } = options;
 
     // 1. Expand headline into bilingual specific + broad search queries
     const queriesUsed = await expandHeadlineQueries(headline);
+    if (
+        !queriesUsed.isValidNewsHeadline ||
+        (requireHeadlineValidation && !queriesUsed.headlineValidationSucceeded)
+    ) {
+        return { queriesUsed, articles: [] };
+    }
 
     // 2. Fetch all 4 Google News RSS feeds concurrently
     const feedJobs: Array<Promise<Omit<RssArticle, "relevanceScore">[]>> = [

@@ -15,6 +15,7 @@ export interface OutletPlacement {
     pubDate: string;
     language: "bn" | "en";
     isReputed: boolean;
+    isProvidedArticle?: boolean;
     /** -100 = strongly Side A, 0 = Neutral, +100 = strongly Side B */
     biasScore: number;
     side: BiasSide;

@@ -1,9 +1,11 @@
 "use server";
 
 import { GoogleGenAI, Type } from "@google/genai/node";
-import { adminDb } from "@/lib/firebase-admin";
-import { searchTopicArticles } from "@/lib/newsRSS";
-import type { ArticleBiasDetail, BiasReport, OutletPlacement } from "@/types/biasReport";
+import { lookup } from "node:dns/promises";
+import { isIP } from "node:net";
+import { adminDb, verifyAppCheckToken } from "@/lib/firebase-admin";
+import { searchTopicArticles, type RssArticle } from "@/lib/newsRSS";
+import type { ArticleBiasDetail, BiasReport, BiasSide, OutletPlacement } from "@/types/biasReport";
 
 import { Readability } from "@mozilla/readability";
 import { parseHTML } from "linkedom";
@@ -55,17 +57,322 @@ type BiasCheckActionResult = {
     errorMessage?: string;
 };
 
-async function createBiasReport(headline: string): Promise<BiasCheckActionResult> {
+interface InitialBiasResult {
+    accuracyScore: number;
+    accuracySummary: string;
+    sideA: BiasReport["sideA"];
+    sideB: BiasReport["sideB"];
+    placements: {
+        index: number;
+        biasScore: number;
+        side: BiasSide;
+        shortReason: string;
+    }[];
+}
+
+class BiasInputError extends Error {}
+
+const SOCIAL_MEDIA_HOSTS = [
+    "facebook.com",
+    "fb.watch",
+    "instagram.com",
+    "threads.net",
+    "twitter.com",
+    "x.com",
+    "tiktok.com",
+    "reddit.com",
+    "youtube.com",
+    "youtu.be",
+    "linkedin.com",
+    "pinterest.com",
+    "snapchat.com",
+    "discord.com",
+    "telegram.org",
+    "t.me",
+    "whatsapp.com",
+    "vk.com",
+];
+
+function getArticleUrl(input: string): URL | null {
+    const trimmed = input.trim();
+    if (/^(?:file|javascript|data|ftp):/i.test(trimmed)) {
+        throw new BiasInputError("Please provide a valid public article link.");
+    }
+    const looksLikeUrl =
+        /^(?:[a-z][a-z0-9+.-]*:\/\/|www\.)/i.test(trimmed) ||
+        (!/\s/.test(trimmed) &&
+            /^(?:www\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)+(?:\/[^\s]*)?$/i.test(trimmed));
+
+    if (!looksLikeUrl) return null;
+
+    try {
+        const url = new URL(/^www\./i.test(trimmed) ? `https://${trimmed}` : trimmed);
+        if (url.protocol !== "http:" && url.protocol !== "https:") {
+            throw new BiasInputError("Please provide a valid public article link.");
+        }
+        if (url.username || url.password) {
+            throw new BiasInputError("Please provide a valid public article link.");
+        }
+        return url;
+    } catch (error) {
+        if (error instanceof BiasInputError) throw error;
+        throw new BiasInputError("Please provide a valid public article link.");
+    }
+}
+
+function isPublicIpAddress(address: string): boolean {
+    const version = isIP(address);
+    if (version === 4) {
+        const octets = address.split(".").map(Number);
+        const [a, b] = octets;
+        return !(
+            a === 0 ||
+            a === 10 ||
+            a === 127 ||
+            (a === 100 && b >= 64 && b <= 127) ||
+            (a === 169 && b === 254) ||
+            (a === 172 && b >= 16 && b <= 31) ||
+            (a === 192 && b === 168) ||
+            (a === 192 && b === 0) ||
+            (a === 192 && b === 0 && octets[2] === 2) ||
+            (a === 198 && (b === 18 || b === 19)) ||
+            (a === 198 && b === 51 && octets[2] === 100) ||
+            (a === 203 && b === 0 && octets[2] === 113) ||
+            a >= 224
+        );
+    }
+    if (version === 6) {
+        const normalized = address.toLowerCase();
+        return !(
+            normalized === "::" ||
+            normalized === "::1" ||
+            normalized.startsWith("::ffff:") ||
+            normalized.startsWith("fc") ||
+            normalized.startsWith("fd") ||
+            normalized.startsWith("fe8") ||
+            normalized.startsWith("fe9") ||
+            normalized.startsWith("fea") ||
+            normalized.startsWith("feb") ||
+            normalized.startsWith("ff") ||
+            normalized.startsWith("2001:db8:")
+        );
+    }
+    return false;
+}
+
+async function validatePublicArticleUrl(url: URL): Promise<void> {
+    const hostname = url.hostname
+        .toLowerCase()
+        .replace(/^\[|\]$/g, "")
+        .replace(/\.$/, "");
+    if (url.port && url.port !== "80" && url.port !== "443") {
+        throw new BiasInputError(
+            "Please provide a public article link using its standard web address.",
+        );
+    }
+    if (
+        hostname === "localhost" ||
+        hostname.endsWith(".localhost") ||
+        hostname.endsWith(".local") ||
+        hostname.endsWith(".internal")
+    ) {
+        throw new BiasInputError("Please provide a publicly accessible news article link.");
+    }
+
+    const isSocialMedia = SOCIAL_MEDIA_HOSTS.some(
+        (host) => hostname === host || hostname.endsWith(`.${host}`),
+    );
+    if (isSocialMedia) {
+        throw new BiasInputError(
+            "This social media site does not allow automated article access. Paste the news headline instead.",
+        );
+    }
+
+    const addresses = isIP(hostname)
+        ? [{ address: hostname }]
+        : await lookup(hostname, { all: true, verbatim: true });
+
+    if (addresses.length === 0 || addresses.some(({ address }) => !isPublicIpAddress(address))) {
+        throw new BiasInputError("Please provide a publicly accessible news article link.");
+    }
+}
+
+async function fetchPublicArticleHtml(startUrl: URL): Promise<{ url: URL; html: string }> {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 10000);
+
+    try {
+        let currentUrl = startUrl;
+
+        for (let redirectCount = 0; redirectCount <= 5; redirectCount += 1) {
+            await validatePublicArticleUrl(currentUrl);
+            const response = await fetch(currentUrl, {
+                redirect: "manual",
+                signal: controller.signal,
+                headers: {
+                    "User-Agent":
+                        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36",
+                    Accept: "text/html,application/xhtml+xml",
+                    "Accept-Language": "bn-BD,bn;q=0.9,en-US;q=0.8,en;q=0.7",
+                },
+            });
+
+            if (response.status >= 300 && response.status < 400) {
+                const location = response.headers.get("location");
+                await response.body?.cancel();
+                if (!location || redirectCount === 5) break;
+                currentUrl = new URL(location, currentUrl);
+                continue;
+            }
+
+            if (!response.ok) {
+                await response.body?.cancel();
+                throw new BiasInputError(
+                    "We couldn't access that article. Check the link or paste the news headline instead.",
+                );
+            }
+
+            const contentType = response.headers.get("content-type") ?? "";
+            if (!/text\/html|application\/xhtml\+xml/i.test(contentType)) {
+                await response.body?.cancel();
+                throw new BiasInputError("That link does not appear to be a news article webpage.");
+            }
+
+            if (Number(response.headers.get("content-length")) > 4_000_000) {
+                await response.body?.cancel();
+                throw new BiasInputError("That article page is too large to analyze.");
+            }
+
+            const reader = response.body?.getReader();
+            if (!reader) {
+                throw new BiasInputError("We couldn't read the article at that link.");
+            }
+
+            const chunks: Uint8Array[] = [];
+            let totalBytes = 0;
+            while (true) {
+                const { done, value } = await reader.read();
+                if (done) break;
+                totalBytes += value.byteLength;
+                if (totalBytes > 4_000_000) {
+                    await reader.cancel();
+                    throw new BiasInputError("That article page is too large to analyze.");
+                }
+                chunks.push(value);
+            }
+
+            const bytes = new Uint8Array(totalBytes);
+            let offset = 0;
+            for (const chunk of chunks) {
+                bytes.set(chunk, offset);
+                offset += chunk.byteLength;
+            }
+            return { url: currentUrl, html: new TextDecoder().decode(bytes) };
+        }
+
+        throw new BiasInputError(
+            "We couldn't access that article. Check the link or paste the news headline instead.",
+        );
+    } catch (error) {
+        if (error instanceof BiasInputError) throw error;
+        throw new BiasInputError(
+            "We couldn't access that article. Check the link or paste the news headline instead.",
+        );
+    } finally {
+        clearTimeout(timeout);
+    }
+}
+
+async function fetchProvidedArticle(url: URL): Promise<{ headline: string; article: RssArticle }> {
+    const { url: finalUrl, html } = await fetchPublicArticleHtml(url);
+    const { document } = parseHTML(html);
+    const publishedDate = extractPublishedDate(document as unknown as Document);
+    const reader = new Readability(document as unknown as Document);
+    const parsed = reader.parse();
+    const title = parsed?.title?.trim() || "";
+    const paragraphs = (parsed?.textContent ?? "")
+        .split(/\n+/)
+        .map((paragraph) => paragraph.replace(/\s+/g, " ").trim())
+        .filter((paragraph) => paragraph.length > 35);
+    const bodyLength = paragraphs.reduce((length, paragraph) => length + paragraph.length, 0);
+
+    if (title.length < 12 || tokenizeHeadline(title).length < 3 || bodyLength < 200) {
+        throw new BiasInputError(
+            "That link doesn't contain a readable news article. Paste a news headline or a public article page.",
+        );
+    }
+
+    const sourceDomain = finalUrl.hostname.replace(/^www\./, "").toLowerCase();
+    const sourceName = sourceDomain.split(".")[0] || sourceDomain;
+
+    return {
+        headline: title,
+        article: {
+            title,
+            link: finalUrl.toString(),
+            pubDate: publishedDate ?? "",
+            publishedTimestamp: publishedDate ? Date.parse(publishedDate) : 0,
+            sourceName,
+            sourceDomain,
+            sourceLogoUrl: `https://www.google.com/s2/favicons?domain=${encodeURIComponent(sourceDomain)}&sz=128`,
+            isReputed: false,
+            language: /[\u0980-\u09FF]/.test(`${title} ${paragraphs.slice(0, 3).join(" ")}`)
+                ? "bn"
+                : "en",
+            relevanceScore: 100,
+            isProvidedArticle: true,
+        },
+    };
+}
+
+function tokenizeHeadline(headline: string): string[] {
+    return headline
+        .toLowerCase()
+        .replace(/[^\p{L}\p{M}\p{N}\s]+/gu, " ")
+        .split(/\s+/)
+        .filter(Boolean);
+}
+
+function isSameArticle(rssArticle: RssArticle, providedArticle: RssArticle): boolean {
+    const normalize = (title: string) =>
+        title
+            .toLowerCase()
+            .replace(/[^\p{L}\p{M}\p{N}]+/gu, " ")
+            .trim();
+    if (rssArticle.sourceDomain !== providedArticle.sourceDomain) return false;
+    if (normalize(rssArticle.title) === normalize(providedArticle.title)) return true;
+
+    const rssWords = new Set(tokenizeHeadline(rssArticle.title));
+    const providedWords = new Set(tokenizeHeadline(providedArticle.title));
+    const overlap = [...rssWords].filter((word) => providedWords.has(word)).length;
+    return overlap / Math.max(1, Math.min(rssWords.size, providedWords.size)) >= 0.8;
+}
+
+async function createBiasReport(
+    headline: string,
+    providedArticle?: RssArticle,
+): Promise<BiasCheckActionResult> {
     const cleanHeadline = headline.trim();
     if (!cleanHeadline) throw new Error("Please enter a news headline.");
 
     // 1. Fetch bilingual articles via your RSS engine
-    const { articles } = await searchTopicArticles(cleanHeadline, {
+    const { articles, queriesUsed } = await searchTopicArticles(cleanHeadline, {
         timeWindow: "30d",
         maxResults: 16,
+        requireHeadlineValidation: true,
     });
 
-    if (articles.length === 0) {
+    if (!queriesUsed.headlineValidationSucceeded) {
+        throw new BiasInputError("Could not validate this headline. Please try again.");
+    }
+
+    if (!queriesUsed.isValidNewsHeadline) {
+        throw new BiasInputError(
+            "That doesn't look like a valid news headline. Enter a real news headline or paste a news article link.",
+        );
+    }
+
+    if (articles.length === 0 && !providedArticle) {
         throw new Error("No media coverage found for this headline.");
     }
 
@@ -76,11 +383,18 @@ async function createBiasReport(headline: string): Promise<BiasCheckActionResult
         if (!uniqueByOutlet.has(key)) uniqueByOutlet.set(key, art);
     }
     const outletArticles = Array.from(uniqueByOutlet.values()).slice(0, 14);
+    if (
+        providedArticle &&
+        !outletArticles.some((article) => isSameArticle(article, providedArticle))
+    ) {
+        outletArticles.unshift(providedArticle);
+    }
 
     const indexedHeadlines = outletArticles.map((a, index) => ({
         index,
         outlet: a.sourceName,
         isReputed: a.isReputed,
+        isProvidedArticle: a.isProvidedArticle ?? false,
         language: a.language,
         headline: a.title,
     }));
@@ -117,9 +431,10 @@ TASKS:
         },
     });
 
-    const parsed = JSON.parse(response.text!);
-
-    const placementMap = new Map<number, any>(parsed.placements.map((p: any) => [p.index, p]));
+    const parsed = JSON.parse(response.text!) as InitialBiasResult;
+    const placementMap = new Map(
+        parsed.placements.map((placement) => [placement.index, placement]),
+    );
 
     const outlets: OutletPlacement[] = outletArticles.map((art, index) => {
         const p = placementMap.get(index) ?? {
@@ -136,6 +451,7 @@ TASKS:
             rssLink: art.link,
             pubDate: art.pubDate,
             language: art.language,
+            isProvidedArticle: art.isProvidedArticle ?? false,
             isReputed: art.isReputed,
             biasScore: Math.max(-100, Math.min(100, Math.round(p.biasScore))),
             side: p.side,
@@ -159,6 +475,7 @@ TASKS:
 }
 
 function getBiasCheckErrorMessage(error: unknown): string {
+    if (error instanceof BiasInputError) return error.message;
     const message = error instanceof Error ? error.message : String(error);
     if (
         message.includes("RESOURCE_EXHAUSTED") ||
@@ -172,13 +489,44 @@ function getBiasCheckErrorMessage(error: unknown): string {
 }
 
 export async function handleBiasCheckSubmitServer(
-    headline: string,
+    headlineOrUrl: string,
     appCheckToken: string,
 ): Promise<BiasCheckActionResult> {
+    if (!appCheckToken) {
+        return {
+            reportId: "",
+            error: true,
+            errorMessage: "Human verification failed. Refresh the page and try again.",
+        };
+    }
+
     try {
-        return await createBiasReport(headline);
+        await verifyAppCheckToken(appCheckToken);
     } catch (error) {
-        console.error("Bias analysis failed:", error);
+        console.error("Firebase App Check token verification failed:", error);
+        return {
+            reportId: "",
+            error: true,
+            errorMessage: "Human verification failed. Refresh the page and try again.",
+        };
+    }
+
+    try {
+        const input = typeof headlineOrUrl === "string" ? headlineOrUrl.trim() : "";
+        if (!input) {
+            throw new BiasInputError("Please enter a news headline or paste an article link.");
+        }
+
+        const articleUrl = getArticleUrl(input);
+        if (articleUrl) {
+            const provided = await fetchProvidedArticle(articleUrl);
+            return await createBiasReport(provided.headline, provided.article);
+        }
+
+        return await createBiasReport(input);
+    } catch (error) {
+        if (!(error instanceof BiasInputError)) console.error("Bias analysis failed:", error);
+
         return {
             reportId: "",
             error: true,
@@ -232,24 +580,9 @@ async function fetchCleanArticle(rssUrl: string): Promise<{
 
     // 2. Fetch HTML and strip navigation/ads using Readability
     try {
-        const controller = new AbortController();
-        const timeout = setTimeout(() => controller.abort(), 8000);
-
-        const htmlRes = await fetch(decodedUrl, {
-            signal: controller.signal,
-            headers: {
-                "User-Agent":
-                    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36",
-                "Accept-Language": "bn-BD,bn;q=0.9,en-US;q=0.8,en;q=0.7",
-            },
-        });
-        clearTimeout(timeout);
-
-        if (!htmlRes.ok) {
-            return { decodedUrl, title: "", publishedDate: null, paragraphs: [], blocked: true };
-        }
-
-        const html = await htmlRes.text();
+        const page = await fetchPublicArticleHtml(new URL(decodedUrl));
+        decodedUrl = page.url.toString();
+        const html = page.html;
         const { document } = parseHTML(html);
         const publishedDate = extractPublishedDate(document as unknown as Document);
         const reader = new Readability(document as unknown as Document);

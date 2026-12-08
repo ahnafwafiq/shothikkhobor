@@ -32,6 +32,9 @@ export function BiasReportView({ report }: { report: BiasReport }) {
 
     const accuracyColor =
         report.accuracyScore >= 75 ? "teal" : report.accuracyScore >= 45 ? "yellow" : "red";
+    const orderedOutlets = [...report.outlets].sort(
+        (a, b) => Number(Boolean(b.isProvidedArticle)) - Number(Boolean(a.isProvidedArticle)),
+    );
 
     async function handleCheckBias(outlet: OutletPlacement) {
         setSelectedOutlet(outlet);
@@ -45,8 +48,10 @@ export function BiasReportView({ report }: { report: BiasReport }) {
         try {
             const detail = await checkArticleBiasAction(report.id, outlet.id);
             setCachedDetails((prev) => ({ ...prev, [outlet.id]: detail }));
-        } catch (err: any) {
-            setArticleError(err?.message || "Failed to load article bias analysis.");
+        } catch (err: unknown) {
+            setArticleError(
+                err instanceof Error ? err.message : "Failed to load article bias analysis.",
+            );
         } finally {
             setLoadingArticle(false);
         }
@@ -112,7 +117,7 @@ export function BiasReportView({ report }: { report: BiasReport }) {
                 <Stack gap="sm" style={{ minWidth: 0 }}>
                     <Title order={3}>Media Coverage ({report.outlets.length} Outlets)</Title>
 
-                    {report.outlets.map((outlet) => {
+                    {orderedOutlets.map((outlet) => {
                         const sideLabel =
                             outlet.side === "sideA"
                                 ? report.sideA.name
@@ -159,6 +164,11 @@ export function BiasReportView({ report }: { report: BiasReport }) {
                                                 <Text fw={700} size="sm">
                                                     {outlet.sourceName}
                                                 </Text>
+                                                {outlet.isProvidedArticle && (
+                                                    <Badge size="xs" color="green" variant="light">
+                                                        Provided Article
+                                                    </Badge>
+                                                )}
                                                 <Badge
                                                     size="xs"
                                                     color={sideColor}
