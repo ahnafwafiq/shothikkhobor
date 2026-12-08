@@ -5,6 +5,15 @@
     overflow: hidden;
     padding: clamp(2.5rem, 5vw, 4.5rem) 0 1.25rem;
     border-top: 1px solid var(--mantine-color-default-border);
+    color: var(--mantine-color-text);
+    background: radial-gradient(
+        ellipse at 92% 10%,
+        color-mix(in srgb, var(--mantine-primary-color-6) 13%, transparent),
+        transparent 40%
+    );
+}
+
+:global([data-mantine-color-scheme="light"]) .footer {
     background:
         radial-gradient(
             ellipse at 92% 10%,
@@ -16,7 +25,6 @@
             color-mix(in srgb, var(--mantine-primary-color-0) 20%, var(--mantine-color-body)),
             var(--mantine-color-body) 55%
         );
-    color: var(--mantine-color-text);
 }
 
 .ambient {

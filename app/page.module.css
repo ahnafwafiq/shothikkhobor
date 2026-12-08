@@ -17,6 +17,14 @@
     overflow: hidden;
     padding-block: clamp(5rem, 10vw, 9rem) clamp(4rem, 8vw, 7rem);
     border-top: 1px solid var(--mantine-color-default-border);
+    background: radial-gradient(
+        ellipse at 82% 18%,
+        color-mix(in srgb, var(--mantine-primary-color-6) 10%, transparent),
+        transparent 42%
+    );
+}
+
+:global([data-mantine-color-scheme="light"]) .story {
     background:
         radial-gradient(
             ellipse at 82% 18%,
@@ -407,7 +415,7 @@
 
 .coverageNote {
     right: -1%;
-    bottom: 2%;
+    bottom: -2%;
     transform: translate3d(12px, -10px, 0) rotate(3deg);
 }
 
@@ -638,11 +646,13 @@
     }
 
     .factNote {
+        top: -4%;
         left: 2%;
     }
 
     .coverageNote {
         right: 0;
+        bottom: -8%;
     }
 
     .storyFeatures {
