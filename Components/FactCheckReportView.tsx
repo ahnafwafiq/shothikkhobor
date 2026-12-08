@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import {
+    Accordion,
     ActionIcon,
     Avatar,
     Badge,
@@ -11,6 +12,7 @@ import {
     Group,
     Stack,
     Text,
+    Tooltip,
     Title,
 } from "@mantine/core";
 import { getToken } from "firebase/app-check";
@@ -116,6 +118,10 @@ export function FactCheckReportView({ report }: { report: FactCheckReport }) {
         (a, b) => Number(Boolean(b.isProvidedArticle)) - Number(Boolean(a.isProvidedArticle)),
     );
     const sourcePreviewUrl = report.articleUrl ?? report.sourceInput;
+    const scoreColor =
+        report.accuracyScore >= 50
+            ? `color-mix(in srgb, var(--mantine-color-teal-6) ${report.accuracyScore * 2 - 100}%, var(--mantine-color-yellow-6))`
+            : `color-mix(in srgb, var(--mantine-color-red-6) ${100 - report.accuracyScore * 2}%, var(--mantine-color-yellow-6))`;
 
     return (
         <Container size="lg" py="xl" px="md" w="100%" style={{ minWidth: 0 }}>
@@ -143,19 +149,24 @@ export function FactCheckReportView({ report }: { report: FactCheckReport }) {
                                 Regenerate report
                             </Button>
                         )}
-                        <ActionIcon
-                            variant="default"
-                            size="lg"
-                            aria-label={copied ? "Report link copied" : "Copy report link"}
-                            title={copied ? "Link copied" : "Copy report link"}
-                            onClick={() => void handleShare()}
+                        <Tooltip
+                            label={copied ? "Link Copied to Clipboard" : "Copy report link"}
+                            opened={copied ? true : undefined}
+                            withArrow
                         >
-                            {copied ? (
-                                <FiCheck aria-hidden="true" />
-                            ) : (
-                                <FiShare2 aria-hidden="true" />
-                            )}
-                        </ActionIcon>
+                            <ActionIcon
+                                variant="default"
+                                size="lg"
+                                aria-label={copied ? "Report link copied" : "Copy report link"}
+                                onClick={() => void handleShare()}
+                            >
+                                {copied ? (
+                                    <FiCheck aria-hidden="true" />
+                                ) : (
+                                    <FiShare2 aria-hidden="true" />
+                                )}
+                            </ActionIcon>
+                        </Tooltip>
                     </Group>
                 </header>
 
@@ -167,7 +178,12 @@ export function FactCheckReportView({ report }: { report: FactCheckReport }) {
                 )}
 
                 {report.inputType === "article" && (
-                    <Card withBorder radius="lg" padding="md" className={styles.previewCard}>
+                    <Card
+                        withBorder
+                        radius="lg"
+                        padding="md"
+                        className={`${styles.previewCard} ${report.articlePreviewImageUrl ? styles.articlePreviewCard : ""}`}
+                    >
                         {report.articlePreviewImageUrl && (
                             <Image
                                 src={report.articlePreviewImageUrl}
@@ -182,7 +198,7 @@ export function FactCheckReportView({ report }: { report: FactCheckReport }) {
                             <Badge variant="light" color="gray">
                                 Provided article
                             </Badge>
-                            <Text fw={700} mt="xs">
+                            <Text fw={700} mt="xs" w="100%">
                                 {report.queryHeadline}
                             </Text>
                             <a
@@ -243,7 +259,6 @@ export function FactCheckReportView({ report }: { report: FactCheckReport }) {
                 <section className={styles.accuracyCard} aria-labelledby="accuracy-heading">
                     <div className={styles.accuracyTopline}>
                         <div>
-                            <p className={styles.sectionEyebrow}>THE EVIDENCE, AT A GLANCE</p>
                             <h2 id="accuracy-heading">News accuracy</h2>
                         </div>
                         <Badge
@@ -257,7 +272,9 @@ export function FactCheckReportView({ report }: { report: FactCheckReport }) {
                     </div>
                     <div className={styles.accuracyBody}>
                         <div className={styles.scoreBlock}>
-                            <span className={styles.scoreValue}>{report.accuracyScore}</span>
+                            <span className={styles.scoreValue} style={{ color: scoreColor }}>
+                                {report.accuracyScore}
+                            </span>
                             <span className={styles.scoreUnit}>/ 100</span>
                             <span className={styles.scoreCaption}>evidence support</span>
                         </div>
@@ -306,7 +323,6 @@ export function FactCheckReportView({ report }: { report: FactCheckReport }) {
                     <section className={styles.section} aria-labelledby="findings-heading">
                         <div className={styles.sectionHeading}>
                             <div>
-                                <p className={styles.sectionEyebrow}>CLAIM BY CLAIM</p>
                                 <Title order={2} id="findings-heading">
                                     What the evidence says
                                 </Title>
@@ -350,31 +366,40 @@ export function FactCheckReportView({ report }: { report: FactCheckReport }) {
 
                 {report.groundedSources.length > 0 && (
                     <section className={styles.section} aria-labelledby="sources-heading">
-                        <div className={styles.sectionHeading}>
-                            <div>
-                                <p className={styles.sectionEyebrow}>INDEPENDENT RESEARCH</p>
-                                <Title order={2} id="sources-heading">
-                                    Sources found with Google Search
-                                </Title>
-                            </div>
-                        </div>
-                        <div className={styles.sourceGrid}>
-                            {report.groundedSources.map((source) => (
-                                <a
-                                    key={source.url}
-                                    className={styles.groundedSource}
-                                    href={source.url}
-                                    target="_blank"
-                                    rel="noreferrer"
-                                >
-                                    <span>
-                                        <strong>{source.title}</strong>
-                                        <small>{source.domain}</small>
-                                    </span>
-                                    <FiArrowUpRight aria-hidden="true" />
-                                </a>
-                            ))}
-                        </div>
+                        <Accordion variant="default" radius="md">
+                            <Accordion.Item value="google-search-sources">
+                                <Accordion.Control>
+                                    <Group gap="sm">
+                                        <Text id="sources-heading" fw={600} size="sm">
+                                            Sources found with Google Search
+                                        </Text>
+                                        <Badge variant="light" color="gray" size="sm">
+                                            {report.groundedSources.length}
+                                        </Badge>
+                                    </Group>
+                                </Accordion.Control>
+                                <Accordion.Panel>
+                                    <div className={styles.sourceGrid}>
+                                        {report.groundedSources.map(
+                                            (source: { url: string; title: string }) => (
+                                                <a
+                                                    key={source.url}
+                                                    className={styles.groundedSource}
+                                                    href={source.url}
+                                                    target="_blank"
+                                                    rel="noreferrer"
+                                                >
+                                                    <span>
+                                                        <strong>{source.title}</strong>
+                                                    </span>
+                                                    <FiArrowUpRight aria-hidden="true" />
+                                                </a>
+                                            ),
+                                        )}
+                                    </div>
+                                </Accordion.Panel>
+                            </Accordion.Item>
+                        </Accordion>
                     </section>
                 )}
 
@@ -382,7 +407,6 @@ export function FactCheckReportView({ report }: { report: FactCheckReport }) {
                     <section className={styles.section} aria-labelledby="coverage-heading">
                         <div className={styles.sectionHeading}>
                             <div>
-                                <p className={styles.sectionEyebrow}>MORE THAN ONE VIEW</p>
                                 <Title order={2} id="coverage-heading">
                                     Related coverage ({orderedArticles.length})
                                 </Title>

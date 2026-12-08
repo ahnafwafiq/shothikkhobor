@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
 import {
+    ActionIcon,
     Avatar,
     Badge,
     Button,
@@ -12,14 +12,30 @@ import {
     RingProgress,
     Stack,
     Text,
+    Tooltip,
     Title,
 } from "@mantine/core";
-import { checkArticleBiasAction } from "@/app/biasCheckAction";
+import { getToken } from "firebase/app-check";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { FiCheck, FiShare2 } from "react-icons/fi";
+import { checkArticleBiasAction, regenerateBiasReport } from "@/app/biasCheckAction";
 import { BiasSpectrumGraph } from "./BiasSpectrumGraph";
 import { BiasArticleModal } from "./BiasArticleModal";
+import { getFirebaseAppCheck } from "./FirebaseWrapper";
+import reportStyles from "./FactCheckReportView.module.css";
 import type { ArticleBiasDetail, BiasReport, OutletPlacement } from "@/types/biasReport";
 
+function formatCreatedAt(timestamp: number): string {
+    return `${new Intl.DateTimeFormat("en", {
+        dateStyle: "medium",
+        timeStyle: "short",
+        timeZone: "UTC",
+    }).format(new Date(timestamp))} UTC`;
+}
+
 export function BiasReportView({ report }: { report: BiasReport }) {
+    const router = useRouter();
     // Local state mirror of cached articleDetails so repeat clicks stay instant
     const [cachedDetails, setCachedDetails] = useState<Record<string, ArticleBiasDetail>>(
         report.articleDetails || {},
@@ -29,12 +45,55 @@ export function BiasReportView({ report }: { report: BiasReport }) {
     const [modalOpen, setModalOpen] = useState(false);
     const [loadingArticle, setLoadingArticle] = useState(false);
     const [articleError, setArticleError] = useState<string | null>(null);
+    const [copied, setCopied] = useState(false);
+    const [shareError, setShareError] = useState("");
+    const [isRegenerating, setRegenerating] = useState(false);
+    const [canRegenerate, setCanRegenerate] = useState(false);
+    const [actionError, setActionError] = useState("");
+
+    useEffect(() => {
+        const timer = window.setTimeout(() => {
+            setCanRegenerate(Date.now() - report.createdAt >= 3 * 60 * 60 * 1000);
+        }, 0);
+        return () => window.clearTimeout(timer);
+    }, [report.createdAt]);
 
     const accuracyColor =
         report.accuracyScore >= 75 ? "teal" : report.accuracyScore >= 45 ? "yellow" : "red";
     const orderedOutlets = [...report.outlets].sort(
         (a, b) => Number(Boolean(b.isProvidedArticle)) - Number(Boolean(a.isProvidedArticle)),
     );
+
+    async function handleShare() {
+        setShareError("");
+        try {
+            await navigator.clipboard.writeText(window.location.href);
+            setCopied(true);
+            window.setTimeout(() => setCopied(false), 2200);
+        } catch (error) {
+            console.error("Could not copy the report URL:", error);
+            setShareError("Could not copy the report link. Please copy the URL from your browser.");
+        }
+    }
+
+    async function handleRegenerate() {
+        setActionError("");
+        setRegenerating(true);
+        try {
+            const { token } = await getToken(getFirebaseAppCheck());
+            const result = await regenerateBiasReport(report.id, token);
+            if (!result.success) {
+                setActionError(result.errorMessage ?? "Could not regenerate this report.");
+                return;
+            }
+            router.refresh();
+        } catch (error) {
+            console.error("Could not regenerate bias report:", error);
+            setActionError("Could not regenerate this report. Please try again.");
+        } finally {
+            setRegenerating(false);
+        }
+    }
 
     async function handleCheckBias(outlet: OutletPlacement) {
         setSelectedOutlet(outlet);
@@ -60,13 +119,59 @@ export function BiasReportView({ report }: { report: BiasReport }) {
     return (
         <Container size="lg" py="xl" px="md" w="100%" style={{ minWidth: 0 }}>
             <Stack gap="xl" style={{ width: "100%", minWidth: 0 }}>
-                {/* 1. Headline on Top */}
-                <Stack gap={6}>
-                    <Badge variant="light" w="fit-content">
-                        Shothik Khobor · Bias Analysis
-                    </Badge>
-                    <Title order={2}>{report.queryHeadline}</Title>
-                </Stack>
+                <header className={reportStyles.reportHeader}>
+                    <div className={reportStyles.reportHeading}>
+                        <Badge variant="light" color="teal" w="fit-content">
+                            Shothik Khobor · Bias Analysis
+                        </Badge>
+                        <Title order={1} className={reportStyles.reportTitle}>
+                            {report.queryHeadline}
+                        </Title>
+                        <Text size="sm" c="dimmed">
+                            Report generated {formatCreatedAt(report.createdAt)}
+                        </Text>
+                    </div>
+                    <Group gap="xs" className={reportStyles.reportActions}>
+                        {canRegenerate && (
+                            <Button
+                                variant="light"
+                                color="teal"
+                                loading={isRegenerating}
+                                onClick={() => void handleRegenerate()}
+                            >
+                                Regenerate report
+                            </Button>
+                        )}
+                        <Tooltip
+                            label={copied ? "Link Copied to Clipboard" : "Copy report link"}
+                            opened={copied ? true : undefined}
+                            withArrow
+                        >
+                            <ActionIcon
+                                variant="default"
+                                size="lg"
+                                aria-label={copied ? "Report link copied" : "Copy report link"}
+                                onClick={() => void handleShare()}
+                            >
+                                {copied ? (
+                                    <FiCheck aria-hidden="true" />
+                                ) : (
+                                    <FiShare2 aria-hidden="true" />
+                                )}
+                            </ActionIcon>
+                        </Tooltip>
+                    </Group>
+                </header>
+                {shareError && (
+                    <Text role="alert" size="sm" c="red">
+                        {shareError}
+                    </Text>
+                )}
+                {actionError && (
+                    <Text role="alert" size="sm" c="red">
+                        {actionError}
+                    </Text>
+                )}
 
                 {/* 2. Bias Graph + Accuracy Meter */}
                 <Grid align="stretch" style={{ width: "100%", minWidth: 0 }}>

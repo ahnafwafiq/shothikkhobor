@@ -51,6 +51,23 @@
     max-width: 100%;
 }
 
+.articlePreviewCard {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+}
+
+.articlePreviewCard .articlePreviewImage,
+.articlePreviewCard .previewContent {
+    width: 100%;
+    max-width: 40rem;
+}
+
+.articlePreviewCard .articlePreviewImage {
+    height: auto;
+    aspect-ratio: 16 / 9;
+}
+
 .articlePreviewImage,
 .submittedImage {
     width: clamp(6rem, 23vw, 13rem);
@@ -121,14 +138,6 @@
     margin-top: 0.15rem;
     font-size: clamp(1.3rem, 2.5vw, 1.7rem);
     letter-spacing: -0.04em;
-}
-
-.sectionEyebrow {
-    margin-bottom: 0.4rem;
-    color: var(--mantine-primary-color-6);
-    font-size: 0.67rem;
-    font-weight: 800;
-    letter-spacing: 0.14em;
 }
 
 .verdictBadge {
@@ -371,6 +380,10 @@
     .previewCard {
         align-items: flex-start;
         flex-direction: column;
+    }
+
+    .previewContent {
+        width: 100%;
     }
 
     .articlePreviewImage,

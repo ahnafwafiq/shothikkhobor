@@ -15,6 +15,7 @@ import { parseHTML } from "linkedom";
 import { GoogleDecoder } from "google-news-url-decoder";
 
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY! });
+const REGENERATE_AFTER_MS = 3 * 60 * 60 * 1000;
 
 const initialBiasSchema = {
     type: Type.OBJECT,
@@ -138,10 +139,10 @@ function isSameArticle(rssArticle: RssArticle, providedArticle: RssArticle): boo
     return overlap / Math.max(1, Math.min(rssWords.size, providedWords.size)) >= 0.8;
 }
 
-async function createBiasReport(
+async function generateBiasReportData(
     headline: string,
     providedArticle?: RssArticle,
-): Promise<BiasCheckActionResult> {
+): Promise<Omit<BiasReport, "id">> {
     const cleanHeadline = headline.trim();
     if (!cleanHeadline) throw new Error("Please enter a news headline.");
 
@@ -260,6 +261,14 @@ TASKS:
         createdAt: Date.now(),
     };
 
+    return reportData;
+}
+
+async function createBiasReport(
+    headline: string,
+    providedArticle?: RssArticle,
+): Promise<BiasCheckActionResult> {
+    const reportData = await generateBiasReportData(headline, providedArticle);
     const docRef = await adminDb.collection("biasReports").add(reportData);
     return { reportId: docRef.id, error: false };
 }
@@ -320,6 +329,66 @@ export async function handleBiasCheckSubmitServer(
         return {
             reportId: "",
             error: true,
+            errorMessage: getBiasCheckErrorMessage(error),
+        };
+    }
+}
+
+export async function regenerateBiasReport(
+    reportId: string,
+    appCheckToken: string,
+): Promise<{ success: boolean; errorMessage?: string }> {
+    try {
+        if (!appCheckToken) {
+            throw new BiasInputError("Human verification failed. Refresh the page and try again.");
+        }
+        try {
+            await verifyAppCheckToken(appCheckToken);
+        } catch (error) {
+            console.error("Firebase App Check token verification failed:", error);
+            throw new BiasInputError("Human verification failed. Refresh the page and try again.");
+        }
+
+        if (!reportId?.trim()) {
+            throw new BiasInputError("This report could not be regenerated.");
+        }
+
+        const reportRef = adminDb.collection("biasReports").doc(reportId);
+        const snapshot = await reportRef.get();
+        if (!snapshot.exists) throw new BiasInputError("This report could not be found.");
+
+        const stored = snapshot.data() as Omit<BiasReport, "id">;
+        const createdAt = Number(stored.createdAt);
+        if (!Number.isFinite(createdAt) || Date.now() - createdAt < REGENERATE_AFTER_MS) {
+            throw new BiasInputError("This report was generated recently. Try again later.");
+        }
+
+        const providedOutlet = stored.outlets.find((outlet) => outlet.isProvidedArticle);
+        const providedArticle: RssArticle | undefined = providedOutlet
+            ? {
+                  title: providedOutlet.title,
+                  link: providedOutlet.rssLink,
+                  pubDate: providedOutlet.pubDate,
+                  publishedTimestamp: Date.parse(providedOutlet.pubDate) || 0,
+                  sourceName: providedOutlet.sourceName,
+                  sourceDomain: providedOutlet.sourceDomain,
+                  sourceLogoUrl: providedOutlet.sourceLogoUrl,
+                  isReputed: providedOutlet.isReputed,
+                  isProvidedArticle: true,
+                  language: providedOutlet.language,
+                  relevanceScore: 100,
+              }
+            : undefined;
+
+        const refreshedReport = await generateBiasReportData(stored.queryHeadline, providedArticle);
+        await reportRef.set(refreshedReport);
+        return { success: true };
+    } catch (error) {
+        if (!(error instanceof BiasInputError)) {
+            console.error("Bias report regeneration failed:", error);
+        }
+        return {
+            success: false,
             errorMessage: getBiasCheckErrorMessage(error),
         };
     }
