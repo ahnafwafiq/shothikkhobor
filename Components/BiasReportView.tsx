@@ -53,8 +53,8 @@ export function BiasReportView({ report }: { report: BiasReport }) {
     }
 
     return (
-        <Container size="lg" py="xl">
-            <Stack gap="xl">
+        <Container size="lg" py="xl" px="md" w="100%" style={{ minWidth: 0 }}>
+            <Stack gap="xl" style={{ width: "100%", minWidth: 0 }}>
                 {/* 1. Headline on Top */}
                 <Stack gap={6}>
                     <Badge variant="light" w="fit-content">
@@ -64,8 +64,8 @@ export function BiasReportView({ report }: { report: BiasReport }) {
                 </Stack>
 
                 {/* 2. Bias Graph + Accuracy Meter */}
-                <Grid align="stretch">
-                    <Grid.Col span={{ base: 12, md: 8 }}>
+                <Grid align="stretch" style={{ width: "100%", minWidth: 0 }}>
+                    <Grid.Col span={{ base: 12, md: 8 }} style={{ minWidth: 0 }}>
                         <BiasSpectrumGraph
                             sideA={report.sideA}
                             sideB={report.sideB}
@@ -74,8 +74,15 @@ export function BiasReportView({ report }: { report: BiasReport }) {
                         />
                     </Grid.Col>
 
-                    <Grid.Col span={{ base: 12, md: 4 }}>
-                        <Card withBorder radius="lg" padding="lg" h="100%">
+                    <Grid.Col span={{ base: 12, md: 4 }} style={{ minWidth: 0 }}>
+                        <Card
+                            withBorder
+                            radius="lg"
+                            padding="lg"
+                            h="100%"
+                            w="100%"
+                            style={{ minWidth: 0 }}
+                        >
                             <Stack align="center" justify="center" gap="sm" h="100%">
                                 <Text fw={700} size="sm" c="dimmed" tt="uppercase">
                                     News Accuracy
@@ -102,7 +109,7 @@ export function BiasReportView({ report }: { report: BiasReport }) {
                 </Grid>
 
                 {/* 3. Outlet Coverage List with Lazy "Check Bias" Button */}
-                <Stack gap="sm">
+                <Stack gap="sm" style={{ minWidth: 0 }}>
                     <Title order={3}>Media Coverage ({report.outlets.length} Outlets)</Title>
 
                     {report.outlets.map((outlet) => {
@@ -121,7 +128,14 @@ export function BiasReportView({ report }: { report: BiasReport }) {
                                   : "gray";
 
                         return (
-                            <Card key={outlet.id} withBorder radius="md" padding="md">
+                            <Card
+                                key={outlet.id}
+                                withBorder
+                                radius="md"
+                                padding="md"
+                                w="100%"
+                                style={{ minWidth: 0 }}
+                            >
                                 <Group
                                     justify="space-between"
                                     align="center"

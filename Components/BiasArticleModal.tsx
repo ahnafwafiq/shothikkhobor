@@ -88,18 +88,11 @@ function HighlightedPhrase({ text, className, label, isMobile }: HighlightedPhra
     }
 
     return (
-        <Tooltip
-            inline
-            events={{ hover: true, focus: true, touch: false }}
-            multiline
-            w={260}
-            withArrow
-            label={label}
-        >
+        <Tooltip.Floating position="top" offset={10} multiline w={260} label={label}>
             <span className={className} tabIndex={0}>
                 {text}
             </span>
-        </Tooltip>
+        </Tooltip.Floating>
     );
 }
 
