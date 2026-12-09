@@ -23,6 +23,7 @@ import { checkArticleBiasAction, regenerateBiasReport } from "@/app/biasCheckAct
 import { BiasSpectrumGraph } from "./BiasSpectrumGraph";
 import { BiasArticleModal } from "./BiasArticleModal";
 import { getFirebaseAppCheck } from "./FirebaseWrapper";
+import { ReportRating } from "./ReportRating";
 import reportStyles from "./FactCheckReportView.module.css";
 import type { ArticleBiasDetail, BiasReport, OutletPlacement } from "@/types/biasReport";
 
@@ -326,6 +327,12 @@ export function BiasReportView({ report }: { report: BiasReport }) {
                         );
                     })}
                 </Stack>
+                <ReportRating
+                    key={report.id}
+                    reportType="bias"
+                    reportId={report.id}
+                    queryHeadline={report.queryHeadline}
+                />
             </Stack>
 
             {/* Lazy-Loaded Highlighted Article Modal */}

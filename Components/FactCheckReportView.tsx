@@ -21,6 +21,7 @@ import { useEffect, useState } from "react";
 import { FiAlertTriangle, FiArrowUpRight, FiCheck, FiExternalLink, FiShare2 } from "react-icons/fi";
 import { regenerateFactCheckReport } from "@/app/factCheckAction";
 import { getFirebaseAppCheck } from "@/Components/FirebaseWrapper";
+import { ReportRating } from "@/Components/ReportRating";
 import type {
     FactCheckClaimStatus,
     FactCheckReport,
@@ -491,6 +492,12 @@ export function FactCheckReportView({ report }: { report: FactCheckReport }) {
                         </Stack>
                     </section>
                 )}
+                <ReportRating
+                    key={report.id}
+                    reportType="factCheck"
+                    reportId={report.id}
+                    queryHeadline={report.queryHeadline}
+                />
             </Stack>
         </Container>
     );
