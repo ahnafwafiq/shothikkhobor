@@ -6,5 +6,724 @@
     justify-content: center;
     gap: var(--mantine-spacing-xl);
     width: 100%;
-    /* padding-block: var(--mantine-spacing-xl); */
+    min-height: calc(100vh - 72px);
+    min-height: calc(100dvh - 72px);
+}
+
+.story {
+    position: relative;
+    isolation: isolate;
+    width: 100%;
+    overflow: hidden;
+    padding-block: clamp(5rem, 10vw, 9rem) clamp(4rem, 8vw, 7rem);
+    border-top: 1px solid var(--mantine-color-default-border);
+    background: radial-gradient(
+        ellipse at 82% 18%,
+        color-mix(in srgb, var(--mantine-primary-color-6) 10%, transparent),
+        transparent 42%
+    );
+}
+
+:global([data-mantine-color-scheme="light"]) .story {
+    background:
+        radial-gradient(
+            ellipse at 82% 18%,
+            color-mix(in srgb, var(--mantine-primary-color-6) 10%, transparent),
+            transparent 42%
+        ),
+        linear-gradient(
+            180deg,
+            color-mix(in srgb, var(--mantine-primary-color-0) 20%, var(--mantine-color-body)),
+            var(--mantine-color-body) 52%
+        );
+}
+
+.story::before {
+    position: absolute;
+    z-index: -1;
+    top: 8%;
+    left: -12rem;
+    width: 25rem;
+    aspect-ratio: 1;
+    border: 1px solid color-mix(in srgb, var(--mantine-primary-color-6) 14%, transparent);
+    border-radius: 50%;
+    content: "";
+    pointer-events: none;
+}
+
+.storyContent {
+    position: relative;
+    z-index: 1;
+}
+
+.storyGrid {
+    display: grid;
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+    align-items: center;
+    gap: clamp(2.5rem, 7vw, 6.5rem);
+}
+
+.storyIntro,
+.storyArtwork {
+    opacity: 0;
+    transition:
+        opacity 800ms ease,
+        transform 900ms cubic-bezier(0.2, 0.75, 0.25, 1);
+}
+
+.storyIntro {
+    transform: translate3d(0, 28px, 0);
+}
+
+.storyArtwork {
+    position: relative;
+    display: grid;
+    min-height: 460px;
+    place-items: center;
+    transform: translate3d(36px, 12px, 0) scale(0.96);
+}
+
+.story[data-visible="true"] .storyIntro,
+.story[data-visible="true"] .storyArtwork {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+}
+
+.storyArtwork {
+    transition-delay: 150ms;
+}
+
+.storyEyebrow,
+.featureIndex,
+.newsCardTop,
+.spectrumLabel {
+    font-size: 0.72rem;
+    font-weight: 800;
+    letter-spacing: 0.14em;
+    line-height: 1.4;
+}
+
+.storyEyebrow {
+    display: flex;
+    align-items: center;
+    gap: 0.7rem;
+    margin-bottom: 1.25rem;
+    color: var(--mantine-primary-color-6);
+    text-transform: uppercase;
+}
+
+.eyebrowSpark,
+.promisePulse,
+.liveLabel > span {
+    position: relative;
+    display: inline-block;
+    width: 0.55rem;
+    height: 0.55rem;
+    flex: 0 0 auto;
+    border-radius: 50%;
+    background: var(--mantine-primary-color-6);
+}
+
+.eyebrowSpark::after,
+.promisePulse::after {
+    position: absolute;
+    inset: -4px;
+    border: 1px solid color-mix(in srgb, var(--mantine-primary-color-6) 50%, transparent);
+    border-radius: 50%;
+    content: "";
+    animation: pulse-ring 2.4s ease-out infinite;
+}
+
+.storyTitle {
+    max-width: 13ch;
+    font-size: clamp(2.8rem, 5.2vw, 5.2rem);
+    font-weight: 750;
+    letter-spacing: -0.065em;
+    line-height: 0.99;
+    text-wrap: balance;
+}
+
+.storyTitle > span {
+    color: var(--mantine-primary-color-6);
+}
+
+.storyLead {
+    max-width: 38rem;
+    margin-top: 1.6rem;
+    color: var(--mantine-color-dimmed);
+    font-size: clamp(1rem, 1.3vw, 1.18rem);
+    line-height: 1.8;
+}
+
+.storyPromise {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.7rem;
+    margin-top: 2rem;
+    color: var(--mantine-color-text);
+    font-size: 0.92rem;
+    font-weight: 650;
+}
+
+.promisePulse {
+    width: 0.5rem;
+    height: 0.5rem;
+    background: var(--mantine-color-blue-6);
+}
+
+.promisePulse::after {
+    border-color: color-mix(in srgb, var(--mantine-color-blue-6) 55%, transparent);
+    animation-delay: 700ms;
+}
+
+.artOrbit {
+    position: absolute;
+    width: min(95%, 440px);
+    aspect-ratio: 1;
+    border: 1px solid color-mix(in srgb, var(--mantine-primary-color-6) 19%, transparent);
+    border-radius: 50%;
+    background:
+        radial-gradient(
+            circle,
+            color-mix(in srgb, var(--mantine-primary-color-6) 9%, transparent) 0 38%,
+            transparent 38.3%
+        ),
+        repeating-radial-gradient(
+            circle,
+            transparent 0 53px,
+            color-mix(in srgb, var(--mantine-color-default-border) 68%, transparent) 54px 55px
+        );
+}
+
+.artOrbit::before,
+.artOrbit::after {
+    position: absolute;
+    inset: 12%;
+    border: 1px dashed color-mix(in srgb, var(--mantine-primary-color-6) 20%, transparent);
+    border-radius: 50%;
+    content: "";
+}
+
+.artOrbit::after {
+    inset: 25%;
+    border-style: solid;
+    opacity: 0.55;
+}
+
+.orbitDot {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 0.8rem;
+    height: 0.8rem;
+    border: 3px solid var(--mantine-color-body);
+    border-radius: 50%;
+    background: var(--mantine-primary-color-6);
+    box-shadow: 0 0 0 6px color-mix(in srgb, var(--mantine-primary-color-6) 20%, transparent);
+    opacity: 0;
+}
+
+.story[data-visible="true"] .orbitDot {
+    opacity: 1;
+    animation: orbit 18s linear infinite;
+}
+
+.newsCard {
+    position: relative;
+    z-index: 1;
+    width: min(86%, 390px);
+    padding: clamp(1.25rem, 3vw, 2rem);
+    transform: rotate(-2deg);
+    border: 1px solid var(--mantine-color-default-border);
+    border-radius: 1.5rem;
+    background: color-mix(in srgb, var(--mantine-color-body) 94%, transparent);
+    box-shadow:
+        0 2rem 5rem color-mix(in srgb, var(--mantine-color-text) 12%, transparent),
+        0 0.4rem 1rem color-mix(in srgb, var(--mantine-color-text) 5%, transparent);
+    backdrop-filter: blur(16px);
+}
+
+.newsCardTop,
+.spectrumLabel {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.8rem;
+    color: var(--mantine-color-dimmed);
+    font-size: 0.62rem;
+    letter-spacing: 0.11em;
+}
+
+.liveLabel {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    color: var(--mantine-primary-color-6);
+}
+
+.liveLabel > span {
+    width: 0.4rem;
+    height: 0.4rem;
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--mantine-primary-color-6) 14%, transparent);
+}
+
+.newsCardHeadline {
+    max-width: 19ch;
+    margin-top: 1.35rem;
+    font-size: clamp(1.25rem, 2.5vw, 1.7rem);
+    font-weight: 700;
+    letter-spacing: -0.045em;
+    line-height: 1.2;
+}
+
+.coverageList {
+    display: grid;
+    gap: 0.95rem;
+    margin-block: 1.8rem 1.5rem;
+}
+
+.coverageRow {
+    display: grid;
+    grid-template-columns: 0.55rem minmax(0, 1fr) 2.5rem;
+    align-items: center;
+    gap: 0.65rem;
+    color: var(--mantine-color-dimmed);
+    font-size: 0.76rem;
+}
+
+.coverageMarkA,
+.coverageMarkN,
+.coverageMarkB {
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 50%;
+}
+
+.coverageMarkA,
+.coverageLineA,
+.spectrumA {
+    background: var(--mantine-color-red-6);
+}
+
+.coverageMarkN,
+.coverageLineN,
+.spectrumN {
+    background: var(--mantine-color-gray-5);
+}
+
+.coverageMarkB,
+.coverageLineB,
+.spectrumB {
+    background: var(--mantine-color-blue-6);
+}
+
+.coverageLineA,
+.coverageLineN,
+.coverageLineB {
+    display: block;
+    height: 0.23rem;
+    border-radius: 1rem;
+}
+
+.coverageLineA {
+    opacity: 0.75;
+}
+
+.coverageLineN {
+    width: 72%;
+    opacity: 0.65;
+}
+
+.coverageLineB {
+    width: 86%;
+    opacity: 0.75;
+}
+
+.spectrumLabel {
+    margin-bottom: 0.55rem;
+    font-size: 0.55rem;
+}
+
+.spectrumTrack {
+    position: relative;
+    display: grid;
+    height: 0.55rem;
+    grid-template-columns: 1fr 0.6fr 1fr;
+    overflow: visible;
+    border-radius: 1rem;
+}
+
+.spectrumA,
+.spectrumN,
+.spectrumB {
+    opacity: 0.75;
+}
+
+.spectrumA {
+    border-radius: 1rem 0 0 1rem;
+}
+
+.spectrumB {
+    border-radius: 0 1rem 1rem 0;
+}
+
+.spectrumMarker {
+    position: absolute;
+    top: 50%;
+    left: 58%;
+    width: 1rem;
+    height: 1rem;
+    transform: translate(-50%, -50%);
+    border: 3px solid var(--mantine-color-body);
+    border-radius: 50%;
+    background: var(--mantine-color-text);
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--mantine-color-text) 35%, transparent);
+    animation: marker-drift 4s ease-in-out infinite alternate;
+}
+
+.floatNote {
+    position: absolute;
+    z-index: 2;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.55rem;
+    padding: 0.75rem 1rem;
+    border: 1px solid var(--mantine-color-default-border);
+    border-radius: 1rem;
+    background: var(--mantine-color-body);
+    box-shadow: 0 0.75rem 2rem color-mix(in srgb, var(--mantine-color-text) 10%, transparent);
+    color: var(--mantine-color-text);
+    font-size: 0.76rem;
+    font-weight: 650;
+    opacity: 0;
+    transition:
+        opacity 700ms ease 550ms,
+        transform 700ms cubic-bezier(0.2, 0.75, 0.25, 1) 550ms;
+}
+
+.floatNote svg {
+    width: 1rem;
+    height: 1rem;
+    color: var(--mantine-primary-color-6);
+}
+
+.factNote {
+    top: 2%;
+    left: 0;
+    transform: translate3d(-12px, 10px, 0) rotate(-4deg);
+}
+
+.coverageNote {
+    right: -1%;
+    bottom: -2%;
+    transform: translate3d(12px, -10px, 0) rotate(3deg);
+}
+
+.story[data-visible="true"] .floatNote {
+    opacity: 1;
+    animation: float 5s ease-in-out 1.2s infinite;
+}
+
+.story[data-visible="true"] .factNote {
+    transform: translate3d(0, 0, 0) rotate(-4deg);
+}
+
+.story[data-visible="true"] .coverageNote {
+    transform: translate3d(0, 0, 0) rotate(3deg);
+    animation-delay: 1.7s;
+}
+
+.storyFeatures {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1rem;
+    margin-top: clamp(3rem, 7vw, 6rem);
+}
+
+.featureCard {
+    position: relative;
+    min-height: 15rem;
+    padding: clamp(1.35rem, 2.5vw, 2rem);
+    overflow: hidden;
+    transform: translate3d(0, 24px, 0);
+    border: 1px solid var(--mantine-color-default-border);
+    border-radius: 1.25rem;
+    background: color-mix(in srgb, var(--mantine-color-body) 88%, transparent);
+    opacity: 0;
+    transition:
+        opacity 650ms ease,
+        transform 700ms cubic-bezier(0.2, 0.75, 0.25, 1),
+        border-color 200ms ease,
+        box-shadow 200ms ease;
+}
+
+.featureCard::after {
+    position: absolute;
+    right: -2.2rem;
+    bottom: -3rem;
+    width: 8rem;
+    aspect-ratio: 1;
+    transform: scale(0.6);
+    border: 1px solid color-mix(in srgb, var(--mantine-primary-color-6) 17%, transparent);
+    border-radius: 50%;
+    content: "";
+    opacity: 0;
+    transition:
+        opacity 350ms ease,
+        transform 500ms cubic-bezier(0.2, 0.75, 0.25, 1);
+    pointer-events: none;
+}
+
+.story[data-visible="true"] .featureCard:hover {
+    transform: translateY(-6px);
+    border-color: color-mix(
+        in srgb,
+        var(--mantine-primary-color-6) 45%,
+        var(--mantine-color-default-border)
+    );
+    box-shadow: 0 1rem 2.5rem color-mix(in srgb, var(--mantine-color-text) 8%, transparent);
+}
+
+.featureCard:hover::after {
+    transform: scale(1);
+    opacity: 1;
+}
+
+.story[data-visible="true"] .featureCard {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+}
+
+.story[data-visible="true"] .featureCard:nth-child(2) {
+    transition-delay: 120ms;
+}
+
+.story[data-visible="true"] .featureCard:nth-child(3) {
+    transition-delay: 240ms;
+}
+
+.featureIcon {
+    display: grid;
+    width: 2.7rem;
+    height: 2.7rem;
+    margin-bottom: 1.35rem;
+    place-items: center;
+    border: 1px solid color-mix(in srgb, var(--mantine-primary-color-6) 22%, transparent);
+    border-radius: 0.9rem;
+    background: color-mix(in srgb, var(--mantine-primary-color-6) 11%, transparent);
+    color: var(--mantine-primary-color-6);
+    transition: transform 350ms cubic-bezier(0.2, 0.75, 0.25, 1);
+}
+
+.featureIcon svg {
+    width: 1.2rem;
+    height: 1.2rem;
+}
+
+.featureCard:hover .featureIcon {
+    transform: rotate(-8deg) scale(1.08);
+}
+
+.featureIndex {
+    margin-bottom: 0.65rem;
+    color: var(--mantine-primary-color-6);
+    font-size: 0.62rem;
+}
+
+.featureCard h3 {
+    margin-bottom: 0.55rem;
+    font-size: clamp(1.08rem, 1.8vw, 1.35rem);
+    letter-spacing: -0.035em;
+}
+
+.featureCard > p:last-child {
+    max-width: 30ch;
+    color: var(--mantine-color-dimmed);
+    font-size: 0.9rem;
+    line-height: 1.7;
+}
+
+.storyFooter {
+    margin-top: 2rem;
+    color: var(--mantine-color-dimmed);
+    font-size: 0.82rem;
+    text-align: center;
+}
+
+@keyframes pulse-ring {
+    0% {
+        opacity: 0.7;
+        transform: scale(0.85);
+    }
+
+    100% {
+        opacity: 0;
+        transform: scale(2.15);
+    }
+}
+
+@keyframes orbit {
+    from {
+        transform: translate(-50%, -50%) rotate(0deg) translateX(clamp(100px, 30vw, 175px));
+    }
+
+    to {
+        transform: translate(-50%, -50%) rotate(360deg) translateX(clamp(100px, 30vw, 175px));
+    }
+}
+
+@keyframes float {
+    0%,
+    100% {
+        translate: 0 0;
+    }
+
+    50% {
+        translate: 0 -8px;
+    }
+}
+
+@keyframes marker-drift {
+    from {
+        left: 54%;
+    }
+
+    to {
+        left: 61%;
+    }
+}
+
+@media (max-width: 900px) {
+    .storyGrid {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 0.95fr);
+        gap: 2rem;
+    }
+
+    .storyArtwork {
+        min-height: 390px;
+    }
+
+    .coverageNote {
+        right: -3%;
+    }
+}
+
+@media (max-width: 700px) {
+    .story {
+        padding-block: 4.5rem 3.5rem;
+    }
+
+    .storyGrid {
+        grid-template-columns: 1fr;
+        gap: 2rem;
+    }
+
+    .storyTitle {
+        max-width: 14ch;
+        font-size: clamp(2.7rem, 10vw, 4.5rem);
+    }
+
+    .storyLead {
+        margin-top: 1.2rem;
+    }
+
+    .storyArtwork {
+        min-height: clamp(340px, 92vw, 440px);
+    }
+
+    .artOrbit {
+        width: min(90%, 400px);
+    }
+
+    .factNote {
+        top: -4%;
+        left: 2%;
+    }
+
+    .coverageNote {
+        right: 0;
+        bottom: -8%;
+    }
+
+    .storyFeatures {
+        grid-template-columns: 1fr;
+        gap: 0.75rem;
+        margin-top: 2.5rem;
+    }
+
+    .featureCard {
+        display: grid;
+        min-height: 0;
+        grid-template-columns: 3rem 1fr;
+        column-gap: 0.9rem;
+        padding: 1.2rem;
+    }
+
+    .featureIcon {
+        grid-row: span 3;
+        margin: 0;
+    }
+
+    .featureIndex,
+    .featureCard h3,
+    .featureCard > p:last-child {
+        grid-column: 2;
+    }
+
+    .featureIndex {
+        align-self: end;
+        margin-bottom: 0.25rem;
+    }
+
+    .featureCard h3 {
+        margin-bottom: 0.35rem;
+    }
+
+    .storyFooter {
+        margin-top: 1.5rem;
+    }
+}
+
+@media (max-width: 420px) {
+    .storyArtwork {
+        min-height: 330px;
+    }
+
+    .newsCard {
+        width: 88%;
+        border-radius: 1.2rem;
+    }
+
+    .floatNote {
+        gap: 0.4rem;
+        padding: 0.62rem 0.75rem;
+        font-size: 0.68rem;
+    }
+
+    .coverageNote {
+        right: -1%;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .storyIntro,
+    .storyArtwork,
+    .floatNote,
+    .featureCard {
+        opacity: 1;
+        transform: none;
+        transition: none;
+    }
+
+    .eyebrowSpark::after,
+    .promisePulse::after,
+    .orbitDot,
+    .spectrumMarker,
+    .floatNote {
+        animation: none !important;
+    }
+
+    .featureCard::after,
+    .featureIcon {
+        transition: none;
+    }
 }

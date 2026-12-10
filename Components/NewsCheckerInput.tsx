@@ -46,8 +46,8 @@ export function NewsCheckerInput({
                 setEnabled(true);
                 return;
             }
-            router.push(`/factCheckReport/${res.reportId}`);
-            // Intentionally keep isAnalyzing = true until route transition unmounts this page
+            setIsAnalyzing(false);
+            router.push(`/factCheckReport/${res.reportId}`); 
         } catch (error) {
             console.error("News analysis failed:", error);
             setErrorMessage("Could not analyze the submitted news. Please try again.");
@@ -69,8 +69,8 @@ export function NewsCheckerInput({
                 setEnabled(true);
                 return;
             }
+            setIsAnalyzing(false);
             router.push(`/biasReport/${res.reportId}`);
-            // Intentionally keep isAnalyzing = true until route transition unmounts this page
         } catch (error) {
             console.error("News analysis failed:", error);
             setErrorMessage("Could not analyze the submitted news. Please try again.");

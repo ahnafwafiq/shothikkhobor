@@ -1,9 +1,13 @@
 "use server";
 
 import { GoogleGenAI, Type } from "@google/genai/node";
-import { lookup } from "node:dns/promises";
-import { isIP } from "node:net";
+import { randomUUID } from "node:crypto";
 import { adminDb, verifyAppCheckToken } from "@/lib/firebase-admin";
+import {
+    fetchPublicArticleHtml,
+    getArticleUrl,
+    PublicArticleError as BiasInputError,
+} from "@/lib/publicArticle";
 import { searchTopicArticles, type RssArticle } from "@/lib/newsRSS";
 import type { ArticleBiasDetail, BiasReport, BiasSide, OutletPlacement } from "@/types/biasReport";
 
@@ -12,6 +16,8 @@ import { parseHTML } from "linkedom";
 import { GoogleDecoder } from "google-news-url-decoder";
 
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY! });
+const REGENERATE_AFTER_MS = 3 * 60 * 60 * 1000;
+const ARTICLE_BIAS_LOCK_TTL_MS = 5 * 60 * 1000;
 
 const initialBiasSchema = {
     type: Type.OBJECT,
@@ -68,219 +74,6 @@ interface InitialBiasResult {
         side: BiasSide;
         shortReason: string;
     }[];
-}
-
-class BiasInputError extends Error {}
-
-const SOCIAL_MEDIA_HOSTS = [
-    "facebook.com",
-    "fb.watch",
-    "instagram.com",
-    "threads.net",
-    "twitter.com",
-    "x.com",
-    "tiktok.com",
-    "reddit.com",
-    "youtube.com",
-    "youtu.be",
-    "linkedin.com",
-    "pinterest.com",
-    "snapchat.com",
-    "discord.com",
-    "telegram.org",
-    "t.me",
-    "whatsapp.com",
-    "vk.com",
-];
-
-function getArticleUrl(input: string): URL | null {
-    const trimmed = input.trim();
-    if (/^(?:file|javascript|data|ftp):/i.test(trimmed)) {
-        throw new BiasInputError("Please provide a valid public article link.");
-    }
-    const looksLikeUrl =
-        /^(?:[a-z][a-z0-9+.-]*:\/\/|www\.)/i.test(trimmed) ||
-        (!/\s/.test(trimmed) &&
-            /^(?:www\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)+(?:\/[^\s]*)?$/i.test(trimmed));
-
-    if (!looksLikeUrl) return null;
-
-    try {
-        const url = new URL(/^www\./i.test(trimmed) ? `https://${trimmed}` : trimmed);
-        if (url.protocol !== "http:" && url.protocol !== "https:") {
-            throw new BiasInputError("Please provide a valid public article link.");
-        }
-        if (url.username || url.password) {
-            throw new BiasInputError("Please provide a valid public article link.");
-        }
-        return url;
-    } catch (error) {
-        if (error instanceof BiasInputError) throw error;
-        throw new BiasInputError("Please provide a valid public article link.");
-    }
-}
-
-function isPublicIpAddress(address: string): boolean {
-    const version = isIP(address);
-    if (version === 4) {
-        const octets = address.split(".").map(Number);
-        const [a, b] = octets;
-        return !(
-            a === 0 ||
-            a === 10 ||
-            a === 127 ||
-            (a === 100 && b >= 64 && b <= 127) ||
-            (a === 169 && b === 254) ||
-            (a === 172 && b >= 16 && b <= 31) ||
-            (a === 192 && b === 168) ||
-            (a === 192 && b === 0) ||
-            (a === 192 && b === 0 && octets[2] === 2) ||
-            (a === 198 && (b === 18 || b === 19)) ||
-            (a === 198 && b === 51 && octets[2] === 100) ||
-            (a === 203 && b === 0 && octets[2] === 113) ||
-            a >= 224
-        );
-    }
-    if (version === 6) {
-        const normalized = address.toLowerCase();
-        return !(
-            normalized === "::" ||
-            normalized === "::1" ||
-            normalized.startsWith("::ffff:") ||
-            normalized.startsWith("fc") ||
-            normalized.startsWith("fd") ||
-            normalized.startsWith("fe8") ||
-            normalized.startsWith("fe9") ||
-            normalized.startsWith("fea") ||
-            normalized.startsWith("feb") ||
-            normalized.startsWith("ff") ||
-            normalized.startsWith("2001:db8:")
-        );
-    }
-    return false;
-}
-
-async function validatePublicArticleUrl(url: URL): Promise<void> {
-    const hostname = url.hostname
-        .toLowerCase()
-        .replace(/^\[|\]$/g, "")
-        .replace(/\.$/, "");
-    if (url.port && url.port !== "80" && url.port !== "443") {
-        throw new BiasInputError(
-            "Please provide a public article link using its standard web address.",
-        );
-    }
-    if (
-        hostname === "localhost" ||
-        hostname.endsWith(".localhost") ||
-        hostname.endsWith(".local") ||
-        hostname.endsWith(".internal")
-    ) {
-        throw new BiasInputError("Please provide a publicly accessible news article link.");
-    }
-
-    const isSocialMedia = SOCIAL_MEDIA_HOSTS.some(
-        (host) => hostname === host || hostname.endsWith(`.${host}`),
-    );
-    if (isSocialMedia) {
-        throw new BiasInputError(
-            "This social media site does not allow automated article access. Paste the news headline instead.",
-        );
-    }
-
-    const addresses = isIP(hostname)
-        ? [{ address: hostname }]
-        : await lookup(hostname, { all: true, verbatim: true });
-
-    if (addresses.length === 0 || addresses.some(({ address }) => !isPublicIpAddress(address))) {
-        throw new BiasInputError("Please provide a publicly accessible news article link.");
-    }
-}
-
-async function fetchPublicArticleHtml(startUrl: URL): Promise<{ url: URL; html: string }> {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 10000);
-
-    try {
-        let currentUrl = startUrl;
-
-        for (let redirectCount = 0; redirectCount <= 5; redirectCount += 1) {
-            await validatePublicArticleUrl(currentUrl);
-            const response = await fetch(currentUrl, {
-                redirect: "manual",
-                signal: controller.signal,
-                headers: {
-                    "User-Agent":
-                        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36",
-                    Accept: "text/html,application/xhtml+xml",
-                    "Accept-Language": "bn-BD,bn;q=0.9,en-US;q=0.8,en;q=0.7",
-                },
-            });
-
-            if (response.status >= 300 && response.status < 400) {
-                const location = response.headers.get("location");
-                await response.body?.cancel();
-                if (!location || redirectCount === 5) break;
-                currentUrl = new URL(location, currentUrl);
-                continue;
-            }
-
-            if (!response.ok) {
-                await response.body?.cancel();
-                throw new BiasInputError(
-                    "We couldn't access that article. Check the link or paste the news headline instead.",
-                );
-            }
-
-            const contentType = response.headers.get("content-type") ?? "";
-            if (!/text\/html|application\/xhtml\+xml/i.test(contentType)) {
-                await response.body?.cancel();
-                throw new BiasInputError("That link does not appear to be a news article webpage.");
-            }
-
-            if (Number(response.headers.get("content-length")) > 4_000_000) {
-                await response.body?.cancel();
-                throw new BiasInputError("That article page is too large to analyze.");
-            }
-
-            const reader = response.body?.getReader();
-            if (!reader) {
-                throw new BiasInputError("We couldn't read the article at that link.");
-            }
-
-            const chunks: Uint8Array[] = [];
-            let totalBytes = 0;
-            while (true) {
-                const { done, value } = await reader.read();
-                if (done) break;
-                totalBytes += value.byteLength;
-                if (totalBytes > 4_000_000) {
-                    await reader.cancel();
-                    throw new BiasInputError("That article page is too large to analyze.");
-                }
-                chunks.push(value);
-            }
-
-            const bytes = new Uint8Array(totalBytes);
-            let offset = 0;
-            for (const chunk of chunks) {
-                bytes.set(chunk, offset);
-                offset += chunk.byteLength;
-            }
-            return { url: currentUrl, html: new TextDecoder().decode(bytes) };
-        }
-
-        throw new BiasInputError(
-            "We couldn't access that article. Check the link or paste the news headline instead.",
-        );
-    } catch (error) {
-        if (error instanceof BiasInputError) throw error;
-        throw new BiasInputError(
-            "We couldn't access that article. Check the link or paste the news headline instead.",
-        );
-    } finally {
-        clearTimeout(timeout);
-    }
 }
 
 async function fetchProvidedArticle(url: URL): Promise<{ headline: string; article: RssArticle }> {
@@ -348,10 +141,10 @@ function isSameArticle(rssArticle: RssArticle, providedArticle: RssArticle): boo
     return overlap / Math.max(1, Math.min(rssWords.size, providedWords.size)) >= 0.8;
 }
 
-async function createBiasReport(
+async function generateBiasReportData(
     headline: string,
     providedArticle?: RssArticle,
-): Promise<BiasCheckActionResult> {
+): Promise<Omit<BiasReport, "id">> {
     const cleanHeadline = headline.trim();
     if (!cleanHeadline) throw new Error("Please enter a news headline.");
 
@@ -470,6 +263,14 @@ TASKS:
         createdAt: Date.now(),
     };
 
+    return reportData;
+}
+
+async function createBiasReport(
+    headline: string,
+    providedArticle?: RssArticle,
+): Promise<BiasCheckActionResult> {
+    const reportData = await generateBiasReportData(headline, providedArticle);
     const docRef = await adminDb.collection("biasReports").add(reportData);
     return { reportId: docRef.id, error: false };
 }
@@ -530,6 +331,66 @@ export async function handleBiasCheckSubmitServer(
         return {
             reportId: "",
             error: true,
+            errorMessage: getBiasCheckErrorMessage(error),
+        };
+    }
+}
+
+export async function regenerateBiasReport(
+    reportId: string,
+    appCheckToken: string,
+): Promise<{ success: boolean; errorMessage?: string }> {
+    try {
+        if (!appCheckToken) {
+            throw new BiasInputError("Human verification failed. Refresh the page and try again.");
+        }
+        try {
+            await verifyAppCheckToken(appCheckToken);
+        } catch (error) {
+            console.error("Firebase App Check token verification failed:", error);
+            throw new BiasInputError("Human verification failed. Refresh the page and try again.");
+        }
+
+        if (!reportId?.trim()) {
+            throw new BiasInputError("This report could not be regenerated.");
+        }
+
+        const reportRef = adminDb.collection("biasReports").doc(reportId);
+        const snapshot = await reportRef.get();
+        if (!snapshot.exists) throw new BiasInputError("This report could not be found.");
+
+        const stored = snapshot.data() as Omit<BiasReport, "id">;
+        const createdAt = Number(stored.createdAt);
+        if (!Number.isFinite(createdAt) || Date.now() - createdAt < REGENERATE_AFTER_MS) {
+            throw new BiasInputError("This report was generated recently. Try again later.");
+        }
+
+        const providedOutlet = stored.outlets.find((outlet) => outlet.isProvidedArticle);
+        const providedArticle: RssArticle | undefined = providedOutlet
+            ? {
+                  title: providedOutlet.title,
+                  link: providedOutlet.rssLink,
+                  pubDate: providedOutlet.pubDate,
+                  publishedTimestamp: Date.parse(providedOutlet.pubDate) || 0,
+                  sourceName: providedOutlet.sourceName,
+                  sourceDomain: providedOutlet.sourceDomain,
+                  sourceLogoUrl: providedOutlet.sourceLogoUrl,
+                  isReputed: providedOutlet.isReputed,
+                  isProvidedArticle: true,
+                  language: providedOutlet.language,
+                  relevanceScore: 100,
+              }
+            : undefined;
+
+        const refreshedReport = await generateBiasReportData(stored.queryHeadline, providedArticle);
+        await reportRef.set(refreshedReport);
+        return { success: true };
+    } catch (error) {
+        if (!(error instanceof BiasInputError)) {
+            console.error("Bias report regeneration failed:", error);
+        }
+        return {
+            success: false,
             errorMessage: getBiasCheckErrorMessage(error),
         };
     }
@@ -648,34 +509,61 @@ function extractPublishedDate(document: Document): string | null {
 export async function checkArticleBiasAction(
     reportId: string,
     outletId: string,
+    appCheckToken: string,
 ): Promise<ArticleBiasDetail> {
     if (!reportId?.trim()) {
         throw new Error("Missing reportId. Make sure report.id is passed from page.tsx.");
     }
-    const docRef = adminDb.collection("biasReports").doc(reportId);
-    const snap = await docRef.get();
-    if (!snap.exists) throw new Error("Report not found.");
-
-    const report = snap.data() as Omit<BiasReport, "id">;
-
-    // Return immediately if already analyzed & cached in Firestore
-    if (report.articleDetails?.[outletId]) {
-        return report.articleDetails[outletId];
+    if (!appCheckToken) {
+        throw new BiasInputError("Human verification failed. Refresh the page and try again.");
+    }
+    try {
+        await verifyAppCheckToken(appCheckToken);
+    } catch (error) {
+        console.error("Firebase App Check token verification failed:", error);
+        throw new BiasInputError("Human verification failed. Refresh the page and try again.");
     }
 
-    const outlet = report.outlets.find((o) => o.id === outletId);
-    if (!outlet) throw new Error("Outlet not found in this report.");
+    const docRef = adminDb.collection("biasReports").doc(reportId);
+    const lockRef = docRef.collection("articleBiasAnalysisLocks").doc(outletId);
+    const leaseId = randomUUID();
+    const leaseExpiresAt = Date.now() + ARTICLE_BIAS_LOCK_TTL_MS;
+    let report: Omit<BiasReport, "id"> | undefined;
+    let outlet: OutletPlacement | undefined;
+    let cachedDetail: ArticleBiasDetail | undefined;
 
-    // 1. Lazy-fetch full article text now
-    const fetched = await fetchCleanArticle(outlet.rssLink);
-    const textToAnalyze = fetched.blocked
-        ? outlet.title
-        : `${fetched.title || outlet.title}\n\n${fetched.paragraphs.join("\n\n")}`;
+    await adminDb.runTransaction(async (transaction) => {
+        const snapshot = await transaction.get(docRef);
+        if (!snapshot.exists) throw new Error("Report not found.");
 
-    // 2. Ask Gemini to extract exact verbatim loaded phrases
-    const response = await ai.models.generateContent({
-        model: "gemini-4-hydrogen",
-        contents: `
+        report = snapshot.data() as Omit<BiasReport, "id">;
+        outlet = report.outlets.find((item) => item.id === outletId);
+        if (!outlet) throw new Error("Outlet not found in this report.");
+
+        cachedDetail = report.articleDetails?.[outletId];
+        if (cachedDetail) return;
+
+        const lockSnapshot = await transaction.get(lockRef);
+        const activeLeaseExpiry = Number(lockSnapshot.data()?.leaseExpiresAt);
+        if (lockSnapshot.exists && activeLeaseExpiry > Date.now()) {
+            throw new BiasInputError("This article is already being analyzed. Please try again.");
+        }
+
+        transaction.set(lockRef, { leaseId, leaseExpiresAt });
+    });
+
+    if (cachedDetail) return cachedDetail;
+    if (!report || !outlet) throw new Error("Could not prepare article bias analysis.");
+
+    try {
+        const fetched = await fetchCleanArticle(outlet.rssLink);
+        const textToAnalyze = fetched.blocked
+            ? outlet.title
+            : `${fetched.title || outlet.title}\n\n${fetched.paragraphs.join("\n\n")}`;
+
+        const response = await ai.models.generateContent({
+            model: "gemini-4-hydrogen",
+            contents: `
 Analyze this article from "${outlet.sourceName}" for loaded language, framing bias, emotional adjectives, or one-sided attribution.
 
 STORY SIDES:
@@ -693,38 +581,64 @@ STRICT RULES FOR loadedPhrases:
 - Keep each phrase between 2 and 12 words.
 - Explain briefly in "reason" why that phrase tilts toward sideA, sideB, or sensationalism.
     `.trim(),
-        config: {
-            temperature: 0,
-            responseMimeType: "application/json",
-            responseSchema: articleBiasSchema,
-        },
-    });
+            config: {
+                temperature: 0,
+                responseMimeType: "application/json",
+                responseSchema: articleBiasSchema,
+            },
+        });
 
-    const aiResult = JSON.parse(response.text!);
+        const aiResult = JSON.parse(response.text!);
+        const fullBody = fetched.blocked ? outlet.title : fetched.paragraphs.join("\n");
+        const verifiedPhrases = (aiResult.loadedPhrases || []).filter(
+            (item: { phrase: string }) =>
+                item.phrase &&
+                item.phrase.trim().length > 2 &&
+                fullBody.includes(item.phrase.trim()),
+        );
 
-    // Keep only phrases that genuinely exist verbatim in the rendered text
-    const fullBody = fetched.blocked ? outlet.title : fetched.paragraphs.join("\n");
-    const verifiedPhrases = (aiResult.loadedPhrases || []).filter(
-        (item: { phrase: string }) =>
-            item.phrase && item.phrase.trim().length > 2 && fullBody.includes(item.phrase.trim()),
-    );
+        const detail: ArticleBiasDetail = {
+            decodedUrl: fetched.decodedUrl,
+            articleTitle: fetched.title || outlet.title,
+            paragraphs: fetched.blocked ? [outlet.title] : fetched.paragraphs,
+            loadedPhrases: verifiedPhrases,
+            overallSummary: aiResult.overallSummary,
+            refinedBiasScore: Math.max(-100, Math.min(100, Math.round(aiResult.refinedBiasScore))),
+            refinedSide: aiResult.refinedSide,
+            publishedDate: fetched.publishedDate ?? (outlet.pubDate || null),
+            fetchBlocked: fetched.blocked,
+        };
 
-    const detail: ArticleBiasDetail = {
-        decodedUrl: fetched.decodedUrl,
-        articleTitle: fetched.title || outlet.title,
-        paragraphs: fetched.blocked ? [outlet.title] : fetched.paragraphs,
-        loadedPhrases: verifiedPhrases,
-        overallSummary: aiResult.overallSummary,
-        refinedBiasScore: Math.max(-100, Math.min(100, Math.round(aiResult.refinedBiasScore))),
-        refinedSide: aiResult.refinedSide,
-        publishedDate: fetched.publishedDate ?? (outlet.pubDate || null),
-        fetchBlocked: fetched.blocked,
-    };
+        return await adminDb.runTransaction(async (transaction) => {
+            const currentReportSnapshot = await transaction.get(docRef);
+            const lockSnapshot = await transaction.get(lockRef);
+            if (!currentReportSnapshot.exists) throw new Error("Report not found.");
+            if (lockSnapshot.data()?.leaseId !== leaseId) {
+                throw new Error("Article bias analysis lease expired. Please try again.");
+            }
 
-    // 3. Cache into Firestore map so future clicks on this outlet are instant
-    await docRef.update({
-        [`articleDetails.${outletId}`]: detail,
-    });
+            const currentReport = currentReportSnapshot.data() as Omit<BiasReport, "id">;
+            const existingDetail = currentReport.articleDetails?.[outletId];
+            if (existingDetail) {
+                transaction.delete(lockRef);
+                return existingDetail;
+            }
 
-    return detail;
+            transaction.update(docRef, {
+                [`articleDetails.${outletId}`]: detail,
+            });
+            transaction.delete(lockRef);
+            return detail;
+        });
+    } catch (error) {
+        try {
+            await adminDb.runTransaction(async (transaction) => {
+                const lockSnapshot = await transaction.get(lockRef);
+                if (lockSnapshot.data()?.leaseId === leaseId) transaction.delete(lockRef);
+            });
+        } catch (releaseError) {
+            console.error("Could not release article bias analysis lease:", releaseError);
+        }
+        throw error;
+    }
 }
