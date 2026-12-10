@@ -1,5 +1,5 @@
 "use client";
-import { type AppCheck, initializeAppCheck, ReCaptchaV3Provider } from "firebase/app-check";
+import { type AppCheck, initializeAppCheck, ReCaptchaEnterpriseProvider } from "firebase/app-check";
 import { type FirebaseOptions, getApp, getApps, initializeApp } from "firebase/app";
 import { getStorage } from "firebase/storage";
 import type { ReactNode } from "react";
@@ -27,10 +27,10 @@ const firebaseAppCheck =
     typeof window === "undefined"
         ? null
         : (window.__SHOTHIK_FIREBASE_APPCHECK__ ??= (() => {
-              const siteKey = process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY;
+              const siteKey = process.env.NEXT_PUBLIC_RECAPTCHA_ENTERPRISE_SITE_KEY;
               if (!siteKey) {
                   throw new Error(
-                      "NEXT_PUBLIC_RECAPTCHA_SITE_KEY is required to initialize App Check.",
+                      "NEXT_PUBLIC_RECAPTCHA_ENTERPRISE_SITE_KEY is required to initialize App Check.",
                   );
               }
 
@@ -40,7 +40,7 @@ const firebaseAppCheck =
               }
 
               return initializeAppCheck(firebaseApp, {
-                  provider: new ReCaptchaV3Provider(siteKey),
+                  provider: new ReCaptchaEnterpriseProvider(siteKey),
                   isTokenAutoRefreshEnabled: true,
               });
           })());
