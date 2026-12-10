@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="110 110 780 780" fill="none">
+  <defs>
+    
+    <mask id="cut-front" maskUnits="userSpaceOnUse" x="0" y="0" width="1000" height="1000">
+      <rect x="0" y="0" width="1000" height="1000" fill="#FFFFFF" />
+      <rect x="216" y="311" width="568" height="424" rx="35" fill="#000000" />
+    </mask>
+
+    <mask id="cut-left-and-front" maskUnits="userSpaceOnUse" x="0" y="0" width="1000" height="1000">
+      <rect x="0" y="0" width="1000" height="1000" fill="#FFFFFF" />
+      <rect x="137" y="318" width="454" height="281" rx="35" fill="#000000" transform="rotate(-20 150 331)" />
+      <rect x="216" y="311" width="568" height="424" rx="35" fill="#000000" />
+    </mask>
+
+    <mask id="cut-all-front" maskUnits="userSpaceOnUse" x="0" y="0" width="1000" height="1000">
+      <rect x="0" y="0" width="1000" height="1000" fill="#FFFFFF" />
+      <rect x="515" y="307" width="346" height="331" rx="35" fill="#000000" transform="rotate(15 848 320)" />
+      <rect x="137" y="318" width="454" height="281" rx="35" fill="#000000" transform="rotate(-20 150 331)" />
+      <rect x="216" y="311" width="568" height="424" rx="35" fill="#000000" />
+    </mask>
+  </defs>
+
+  
+  <rect x="292" y="173" width="416" height="190" rx="22" fill="#223E59" mask="url(#cut-all-front)" />
+
+  
+  <g mask="url(#cut-left-and-front)">
+    <rect x="528" y="320" width="320" height="305" rx="22" fill="#223E59" transform="rotate(15 848 320)" />
+  </g>
+
+  
+  <g mask="url(#cut-front)">
+    <rect x="150" y="331" width="428" height="255" rx="22" fill="#223E59" transform="rotate(-20 150 331)" />
+  </g>
+
+  
+  <rect x="229" y="324" width="542" height="398" rx="22" fill="#223E59" />
+  <rect x="284" y="428" width="150" height="115" rx="7" fill="#FFFFFF" />
+  <rect x="566" y="428" width="150" height="39" rx="7" fill="#FFFFFF" />
+  <rect x="566" y="504" width="150" height="39" rx="7" fill="#FFFFFF" />
+  <rect x="284" y="580" width="432" height="39" rx="7" fill="#FFFFFF" />
+
+  
+  <g transform="rotate(44 500 523)">
+    <rect x="478" y="660" width="44" height="75" fill="#598B9C" />
+    <rect x="462" y="718" width="76" height="205" rx="38" fill="#598B9C" />
+  </g>
+
+  
+  <circle cx="500" cy="523" r="145" fill="#E8F6F0" stroke="#598B9C" stroke-width="38" />
+
+  
+  <path d="M443 523L482 561L558 485" stroke="#223E59" stroke-width="28" stroke-linecap="round" stroke-linejoin="round" />
+</svg>

@@ -1,0 +1,231 @@
+.desktopHeaderGrid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: flex-start;
+}
+
+.desktopDistribution {
+    display: block;
+}
+
+.mobileSpectrum {
+    display: none;
+}
+
+.categoryBadge {
+    height: auto;
+    min-height: var(--badge-height);
+    max-width: 100%;
+    padding-block: 4px;
+    line-height: 1.3;
+    white-space: normal;
+    overflow: visible;
+}
+
+.categoryBadgeLabel {
+    white-space: normal;
+    overflow: visible;
+    overflow-wrap: anywhere;
+    text-overflow: clip;
+}
+
+.trackWrapper {
+    position: relative;
+    width: 100%;
+    min-height: 150px;
+    border-radius: 14px;
+    background: linear-gradient(
+        90deg,
+        rgba(220, 38, 38, 0.08) 0%,
+        rgba(220, 38, 38, 0.03) 34%,
+        rgba(100, 116, 139, 0.07) 50%,
+        rgba(37, 99, 235, 0.03) 66%,
+        rgba(37, 99, 235, 0.08) 100%
+    );
+    border: 1px solid #e2e8f0;
+    padding: 20px 28px;
+    overflow: visible;
+}
+
+.centerAxis {
+    position: absolute;
+    top: 12px;
+    bottom: 12px;
+    left: 50%;
+    width: 2px;
+    background: repeating-linear-gradient(
+        to bottom,
+        #94a3b8 0px,
+        #94a3b8 6px,
+        transparent 6px,
+        transparent 12px
+    );
+    transform: translateX(-50%);
+    pointer-events: none;
+}
+
+.plotArea {
+    position: relative;
+    width: 100%;
+}
+
+.outletPin {
+    position: absolute;
+    width: 47px;
+    height: 47px;
+    box-sizing: border-box;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    border-radius: 999px;
+    padding: 3px;
+    background: #ffffff;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.14);
+    transform: translate(-50%, -50%);
+    transition:
+        transform 150ms ease,
+        box-shadow 150ms ease;
+}
+
+.pinSideA {
+    border: 2.5px solid #dc2626;
+}
+
+.pinNeutral {
+    border: 2.5px solid #64748b;
+}
+
+.pinSideB {
+    border: 2.5px solid #2563eb;
+}
+
+.mobileZones {
+    display: none;
+}
+
+.mobileZone {
+    width: 100%;
+    min-width: 0;
+    border: 1px solid transparent;
+    border-radius: 12px;
+    padding: 12px;
+}
+
+.mobileZoneSideA {
+    border-color: rgba(220, 38, 38, 0.2);
+    background: rgba(220, 38, 38, 0.06);
+}
+
+.mobileZoneNeutral {
+    border-color: rgba(100, 116, 139, 0.2);
+    background: rgba(100, 116, 139, 0.06);
+}
+
+.mobileZoneSideB {
+    border-color: rgba(37, 99, 235, 0.2);
+    background: rgba(37, 99, 235, 0.06);
+}
+
+.mobileSpectrumScroll {
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+
+.mobileSpectrumScroll::-webkit-scrollbar {
+    display: none;
+}
+
+.mobileSpectrumScroll:focus-visible {
+    outline: 2px solid var(--mantine-color-text);
+    outline-offset: 3px;
+}
+
+.mobileSpectrumColumns {
+    display: grid;
+    min-width: 332px;
+    grid-template-columns: repeat(7, minmax(44px, 1fr));
+    gap: 4px;
+    padding-block: 4px;
+}
+
+.mobileSpectrumColumn {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    border-radius: 999px;
+    padding-block: 8px;
+}
+
+.mobileSpectrumSideAStrong {
+    background: color-mix(in srgb, var(--mantine-color-red-6) 26%, var(--mantine-color-body));
+}
+
+.mobileSpectrumSideAModerate {
+    background: color-mix(in srgb, var(--mantine-color-red-6) 18%, var(--mantine-color-body));
+}
+
+.mobileSpectrumSideALeaning {
+    background: color-mix(in srgb, var(--mantine-color-red-6) 11%, var(--mantine-color-body));
+}
+
+.mobileSpectrumNeutral {
+    background: color-mix(in srgb, var(--mantine-color-gray-5) 18%, var(--mantine-color-body));
+}
+
+.mobileSpectrumSideBLeaning {
+    background: color-mix(in srgb, var(--mantine-color-blue-6) 11%, var(--mantine-color-body));
+}
+
+.mobileSpectrumSideBModerate {
+    background: color-mix(in srgb, var(--mantine-color-blue-6) 18%, var(--mantine-color-body));
+}
+
+.mobileSpectrumSideBStrong {
+    background: color-mix(in srgb, var(--mantine-color-blue-6) 26%, var(--mantine-color-body));
+}
+
+.mobileSpectrumPin {
+    display: grid;
+    width: 44px;
+    height: 44px;
+    flex: 0 0 44px;
+    place-items: center;
+    cursor: pointer;
+    border: 0;
+    border-radius: 50%;
+    padding: 0;
+    background: transparent;
+}
+
+.mobileSpectrumPin:focus-visible {
+    outline: 2px solid var(--mantine-color-text);
+    outline-offset: 2px;
+}
+
+@media (hover: hover) {
+    .outletPin:hover {
+        z-index: 20;
+        transform: translate(-50%, -50%) scale(1.16);
+        box-shadow: 0 6px 16px rgba(15, 23, 42, 0.22);
+    }
+}
+
+@media (max-width: 40em) {
+    .desktopHeaderGrid,
+    .desktopDistribution,
+    .trackWrapper {
+        display: none;
+    }
+
+    .mobileZones {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+    }
+
+    .mobileSpectrum {
+        display: block;
+    }
+}

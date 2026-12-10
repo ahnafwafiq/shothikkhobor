@@ -1,2 +1,4 @@
 # Shothik Khobor
 ### A news bias and authenticity checker app built for showcase at the ACC Carnival
+
+A news aggregator and media analysis platform designed to help users check news accuracy, spot media bias, and verify source reliability. Built with social media misinformation and widespread media bias in mind, the project helps the general public validate viral headlines, links, and forged news photocards in real time—comparing coverage across major Bangladeshi media outlets to reveal factual corroboration, framing bias, and the contrast between mainstream reporting and public social media narratives.

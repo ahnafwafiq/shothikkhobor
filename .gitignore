@@ -39,3 +39,5 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+shothik-khobor-firebase-adminsdk-fbsvc-40a215aa5d.json
