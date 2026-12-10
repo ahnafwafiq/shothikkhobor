@@ -1,7 +1,10 @@
 import "server-only";
 
+import { request as httpRequest, type IncomingMessage } from "node:http";
 import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
+import { request as httpsRequest } from "node:https";
+import type { LookupAddress } from "node:dns";
 
 const BLOCKED_SOCIAL_HOSTS = [
     "facebook.com",
@@ -94,7 +97,33 @@ function isPublicIpAddress(address: string): boolean {
     return false;
 }
 
-async function validatePublicArticleUrl(url: URL): Promise<void> {
+function raceWithAbort<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
+    return new Promise((resolve, reject) => {
+        if (signal.aborted) {
+            reject(signal.reason);
+            return;
+        }
+
+        const onAbort = () => {
+            signal.removeEventListener("abort", onAbort);
+            reject(signal.reason);
+        };
+        signal.addEventListener("abort", onAbort, { once: true });
+
+        promise.then(
+            (value) => {
+                signal.removeEventListener("abort", onAbort);
+                resolve(value);
+            },
+            (error: unknown) => {
+                signal.removeEventListener("abort", onAbort);
+                reject(error);
+            },
+        );
+    });
+}
+
+async function validatePublicArticleUrl(url: URL, signal: AbortSignal): Promise<LookupAddress[]> {
     if ((url.protocol !== "http:" && url.protocol !== "https:") || url.username || url.password) {
         throw new PublicArticleError("Please provide a valid public article link.");
     }
@@ -123,13 +152,16 @@ async function validatePublicArticleUrl(url: URL): Promise<void> {
         );
     }
 
-    const addresses = isIP(hostname)
-        ? [{ address: hostname }]
-        : await lookup(hostname, { all: true, verbatim: true });
+    const ipVersion = isIP(hostname);
+    const addresses: LookupAddress[] = ipVersion
+        ? [{ address: hostname, family: ipVersion }]
+        : await raceWithAbort(lookup(hostname, { all: true, verbatim: true }), signal);
 
     if (addresses.length === 0 || addresses.some(({ address }) => !isPublicIpAddress(address))) {
         throw new PublicArticleError("Please provide a publicly accessible news article link.");
     }
+
+    return addresses;
 }
 
 export async function fetchPublicArticleHtml(startUrl: URL): Promise<{ url: URL; html: string }> {
@@ -140,71 +172,73 @@ export async function fetchPublicArticleHtml(startUrl: URL): Promise<{ url: URL;
         let currentUrl = startUrl;
 
         for (let redirectCount = 0; redirectCount <= 5; redirectCount += 1) {
-            await validatePublicArticleUrl(currentUrl);
-            const response = await fetch(currentUrl, {
-                redirect: "manual",
-                signal: controller.signal,
-                headers: {
-                    "User-Agent":
-                        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36",
-                    Accept: "text/html,application/xhtml+xml",
-                    "Accept-Language": "bn-BD,bn;q=0.9,en-US;q=0.8,en;q=0.7",
-                },
+            const resolvedAddress = await validatePublicArticleUrl(currentUrl, controller.signal);
+            const request = currentUrl.protocol === "https:" ? httpsRequest : httpRequest;
+            const response = await new Promise<IncomingMessage>((resolve, reject) => {
+                const requestOperation = request(currentUrl, {
+                    signal: controller.signal,
+                    headers: {
+                        "User-Agent":
+                            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36",
+                        Accept: "text/html,application/xhtml+xml",
+                        "Accept-Language": "bn-BD,bn;q=0.9,en-US;q=0.8,en;q=0.7",
+                    },
+                    lookup: (_hostname, options, callback) => {
+                        if (options.all) {
+                            callback(null, resolvedAddress);
+                        } else {
+                            const address = resolvedAddress[0];
+                            callback(null, address.address, address.family);
+                        }
+                    },
+                });
+                requestOperation.once("response", resolve);
+                requestOperation.once("error", reject);
+                requestOperation.end();
             });
 
-            if (response.status >= 300 && response.status < 400) {
-                const location = response.headers.get("location");
-                await response.body?.cancel();
+            const status = response.statusCode ?? 0;
+            if (status >= 300 && status < 400) {
+                const location = response.headers.location;
+                response.resume();
                 if (!location || redirectCount === 5) break;
                 currentUrl = new URL(location, currentUrl);
                 continue;
             }
 
-            if (!response.ok) {
-                await response.body?.cancel();
+            if (status < 200 || status >= 300) {
+                response.resume();
                 throw new PublicArticleError(
                     "We couldn't access that article. Check the link or paste the news headline instead.",
                 );
             }
 
-            const contentType = response.headers.get("content-type") ?? "";
+            const contentType = String(response.headers["content-type"] ?? "");
             if (!/text\/html|application\/xhtml\+xml/i.test(contentType)) {
-                await response.body?.cancel();
+                response.resume();
                 throw new PublicArticleError(
                     "That link does not appear to be a news article webpage.",
                 );
             }
 
-            if (Number(response.headers.get("content-length")) > 4_000_000) {
-                await response.body?.cancel();
+            if (Number(response.headers["content-length"]) > 4_000_000) {
+                response.resume();
                 throw new PublicArticleError("That article page is too large to analyze.");
             }
 
-            const reader = response.body?.getReader();
-            if (!reader) {
-                throw new PublicArticleError("We couldn't read the article at that link.");
-            }
-
-            const chunks: Uint8Array[] = [];
+            const chunks: Buffer[] = [];
             let totalBytes = 0;
-            while (true) {
-                const { done, value } = await reader.read();
-                if (done) break;
-                totalBytes += value.byteLength;
+            for await (const chunk of response) {
+                const bytes = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+                totalBytes += bytes.byteLength;
                 if (totalBytes > 4_000_000) {
-                    await reader.cancel();
+                    response.destroy();
                     throw new PublicArticleError("That article page is too large to analyze.");
                 }
-                chunks.push(value);
+                chunks.push(bytes);
             }
 
-            const bytes = new Uint8Array(totalBytes);
-            let offset = 0;
-            for (const chunk of chunks) {
-                bytes.set(chunk, offset);
-                offset += chunk.byteLength;
-            }
-            return { url: currentUrl, html: new TextDecoder().decode(bytes) };
+            return { url: currentUrl, html: Buffer.concat(chunks, totalBytes).toString("utf8") };
         }
 
         throw new PublicArticleError(

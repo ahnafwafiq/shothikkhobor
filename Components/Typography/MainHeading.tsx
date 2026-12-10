@@ -63,15 +63,21 @@ function typeDelay(glyph: string, previous: string | undefined): number {
 
 function sleep(ms: number, signal: AbortSignal): Promise<void> {
     return new Promise((resolve, reject) => {
-        const id = setTimeout(resolve, ms);
-        signal.addEventListener(
-            "abort",
-            () => {
-                clearTimeout(id);
-                reject(signal.reason);
-            },
-            { once: true },
-        );
+        if (signal.aborted) {
+            reject(signal.reason);
+            return;
+        }
+
+        const id = setTimeout(() => {
+            signal.removeEventListener("abort", onAbort);
+            resolve();
+        }, ms);
+        const onAbort = () => {
+            clearTimeout(id);
+            signal.removeEventListener("abort", onAbort);
+            reject(signal.reason);
+        };
+        signal.addEventListener("abort", onAbort, { once: true });
     });
 }
 

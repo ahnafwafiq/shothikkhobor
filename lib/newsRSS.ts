@@ -1,5 +1,5 @@
 import { XMLParser } from "fast-xml-parser";
-import { GoogleGenAI, Type } from "@google/genai";
+import { GoogleGenAI, ThinkingLevel, Type } from "@google/genai";
 
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY! });
 
@@ -242,7 +242,7 @@ async function expandHeadlineQueries(headline: string): Promise<ExpandedQueries>
 async function expandImageQueries(image: SearchTopicImage): Promise<ExpandedQueries> {
     try {
         const response = await ai.models.generateContent({
-            model: "gemini-3.5-flash-lite",
+            model: "gemini-3.8-flash",
             contents: [
                 { inlineData: image },
                 {
@@ -269,6 +269,7 @@ If it is news-related:
             ],
             config: {
                 temperature: 0,
+                thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
                 responseMimeType: "application/json",
                 responseSchema: {
                     type: Type.OBJECT,

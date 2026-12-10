@@ -47,30 +47,6 @@
     margin-inline: auto;
 }
 
-.signal {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.6rem;
-    color: var(--mantine-primary-color-6);
-    font-size: 0.72rem;
-    font-weight: 750;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-}
-
-.signalDot {
-    width: 0.5rem;
-    height: 0.5rem;
-    border-radius: 50%;
-    background: var(--mantine-primary-color-6);
-    box-shadow: 0 0 0 0.3rem color-mix(in srgb, var(--mantine-primary-color-6) 13%, transparent);
-}
-
-.toplineMessage {
-    color: var(--mantine-color-dimmed);
-    font-size: 0.82rem;
-}
-
 .grid {
     display: grid;
     grid-template-columns: minmax(17rem, 1.6fr) repeat(3, minmax(0, 1fr));
@@ -303,12 +279,6 @@
 @media (max-width: 600px) {
     .inner {
         width: min(100% - 2rem, 78rem);
-    }
-
-    .topline {
-        align-items: flex-start;
-        flex-direction: column;
-        gap: 0.55rem;
     }
 
     .grid {

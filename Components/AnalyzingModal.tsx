@@ -39,7 +39,7 @@ function AnalyzingModalContent({
 
     useEffect(() => {
         const timer = setInterval(() => {
-            setStepIdx((prev) => (prev < steps.length - 1 ? prev + 1 : prev));
+            setStepIdx((prev) => (prev + 1) % steps.length);
         }, 2400);
         return () => clearInterval(timer);
     }, [steps.length]);

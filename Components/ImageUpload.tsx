@@ -9,6 +9,13 @@ import { useStorage } from "reactfire";
 import styles from "./NewsCheckerInput.module.css";
 
 const MAX_IMAGE_SIZE = 10 * 1024 * 1024;
+const IMAGE_MIME_BY_EXTENSION: Record<string, string> = {
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".png": "image/png",
+    ".webp": "image/webp",
+};
+const SUPPORTED_IMAGE_MIME_TYPES = new Set(Object.values(IMAGE_MIME_BY_EXTENSION));
 
 type ImageFileHandle = {
     getFile: () => Promise<File>;
@@ -55,7 +62,7 @@ export function ImageUpload({
     const [isSelecting, setSelecting] = useState(false);
     const [isUploading, setUploading] = useState(false);
 
-    const uploadImage = (file: File) => {
+    const uploadImage = (file: File, contentType: string) => {
         onUploadStateChange(false);
         setUploading(true);
         setUploadPercentage(0);
@@ -66,7 +73,7 @@ export function ImageUpload({
             storage,
             `image-searches/${Date.now()}-${crypto.randomUUID()}-${safeFileName}`,
         );
-        const uploadTask = uploadBytesResumable(imageRef, file);
+        const uploadTask = uploadBytesResumable(imageRef, file, { contentType });
 
         uploadTask.on(
             "state_changed",
@@ -104,8 +111,12 @@ export function ImageUpload({
         setSelecting(false);
         if (!file) return;
 
-        if (!file.type.startsWith("image/")) {
-            onError("Please select an image file.");
+        const extension = file.name.toLowerCase().match(/\.[^.]+$/)?.[0] ?? "";
+        const contentType = file.type
+            ? file.type.toLowerCase()
+            : IMAGE_MIME_BY_EXTENSION[extension];
+        if (!contentType || !SUPPORTED_IMAGE_MIME_TYPES.has(contentType)) {
+            onError("Please select a JPEG, PNG, or WebP image.");
             return;
         }
 
@@ -114,7 +125,7 @@ export function ImageUpload({
             return;
         }
 
-        uploadImage(file);
+        uploadImage(file, contentType);
     };
 
     const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -151,15 +162,8 @@ export function ImageUpload({
                     {
                         description: "Images",
                         accept: {
-                            "image/avif": [".avif"],
-                            "image/bmp": [".bmp"],
-                            "image/gif": [".gif"],
-                            "image/heic": [".heic"],
-                            "image/heif": [".heif"],
                             "image/jpeg": [".jpg", ".jpeg"],
                             "image/png": [".png"],
-                            "image/svg+xml": [".svg"],
-                            "image/tiff": [".tif", ".tiff"],
                             "image/webp": [".webp"],
                         },
                     },
@@ -224,7 +228,7 @@ export function ImageUpload({
             <input
                 ref={cameraInputRef}
                 type="file"
-                accept="image/*"
+                accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
                 capture="environment"
                 aria-label="Take a photo"
                 onChange={handleFileChange}
@@ -233,7 +237,7 @@ export function ImageUpload({
             <input
                 ref={photosInputRef}
                 type="file"
-                accept="image/*"
+                accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
                 aria-label="Choose a photo"
                 onChange={handleFileChange}
                 hidden
@@ -241,7 +245,7 @@ export function ImageUpload({
             <input
                 ref={filesInputRef}
                 type="file"
-                accept="image/*"
+                accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
                 aria-label="Choose an image file"
                 onChange={handleFileChange}
                 hidden

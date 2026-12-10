@@ -18,7 +18,7 @@ import {
 import { getToken } from "firebase/app-check";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { FiCheck, FiShare2 } from "react-icons/fi";
+import { FiCheck, FiExternalLink, FiShare2 } from "react-icons/fi";
 import { checkArticleBiasAction, regenerateBiasReport } from "@/app/biasCheckAction";
 import { BiasSpectrumGraph } from "./BiasSpectrumGraph";
 import { BiasArticleModal } from "./BiasArticleModal";
@@ -27,12 +27,21 @@ import { ReportRating } from "./ReportRating";
 import reportStyles from "./FactCheckReportView.module.css";
 import type { ArticleBiasDetail, BiasReport, OutletPlacement } from "@/types/biasReport";
 
-function formatCreatedAt(timestamp: number): string {
-    return `${new Intl.DateTimeFormat("en", {
+function formatCreatedAt(timestamp: number, timeZone: string): string {
+    const date = new Date(timestamp);
+    const formattedDate = new Intl.DateTimeFormat("en", {
         dateStyle: "medium",
         timeStyle: "short",
-        timeZone: "UTC",
-    }).format(new Date(timestamp))} UTC`;
+        timeZone,
+    }).format(date);
+    const timeZoneName = new Intl.DateTimeFormat("en", {
+        timeZone,
+        timeZoneName: "short",
+    })
+        .formatToParts(date)
+        .find((part) => part.type === "timeZoneName")?.value;
+
+    return `${formattedDate} ${timeZoneName ?? timeZone}`;
 }
 
 export function BiasReportView({ report }: { report: BiasReport }) {
@@ -51,10 +60,12 @@ export function BiasReportView({ report }: { report: BiasReport }) {
     const [isRegenerating, setRegenerating] = useState(false);
     const [canRegenerate, setCanRegenerate] = useState(false);
     const [actionError, setActionError] = useState("");
+    const [localTimeZone, setLocalTimeZone] = useState<string | null>(null);
 
     useEffect(() => {
         const timer = window.setTimeout(() => {
             setCanRegenerate(Date.now() - report.createdAt >= 3 * 60 * 60 * 1000);
+            setLocalTimeZone(Intl.DateTimeFormat().resolvedOptions().timeZone);
         }, 0);
         return () => window.clearTimeout(timer);
     }, [report.createdAt]);
@@ -106,7 +117,8 @@ export function BiasReportView({ report }: { report: BiasReport }) {
 
         setLoadingArticle(true);
         try {
-            const detail = await checkArticleBiasAction(report.id, outlet.id);
+            const { token } = await getToken(getFirebaseAppCheck());
+            const detail = await checkArticleBiasAction(report.id, outlet.id, token);
             setCachedDetails((prev) => ({ ...prev, [outlet.id]: detail }));
         } catch (err: unknown) {
             setArticleError(
@@ -129,7 +141,8 @@ export function BiasReportView({ report }: { report: BiasReport }) {
                             {report.queryHeadline}
                         </Title>
                         <Text size="sm" c="dimmed">
-                            Report generated {formatCreatedAt(report.createdAt)}
+                            Report generated{" "}
+                            {localTimeZone ? formatCreatedAt(report.createdAt, localTimeZone) : "…"}
                         </Text>
                     </div>
                     <Group gap="xs" className={reportStyles.reportActions}>
@@ -314,14 +327,29 @@ export function BiasReportView({ report }: { report: BiasReport }) {
                                         </Stack>
                                     </Group>
 
-                                    <Button
-                                        variant="light"
-                                        radius="md"
-                                        size="sm"
-                                        onClick={() => handleCheckBias(outlet)}
-                                    >
-                                        Check Bias
-                                    </Button>
+                                    <Group gap="xs" wrap="nowrap">
+                                        <Button
+                                            variant="light"
+                                            radius="md"
+                                            size="sm"
+                                            onClick={() => handleCheckBias(outlet)}
+                                        >
+                                            Check Bias
+                                        </Button>
+                                        <ActionIcon
+                                            component="a"
+                                            href={outlet.rssLink}
+                                            target="_blank"
+                                            rel="noreferrer"
+                                            variant="light"
+                                            color="teal"
+                                            size="lg"
+                                            aria-label={`Open article from ${outlet.sourceName} in a new tab`}
+                                            title="Open article in a new tab"
+                                        >
+                                            <FiExternalLink aria-hidden="true" />
+                                        </ActionIcon>
+                                    </Group>
                                 </Group>
                             </Card>
                         );

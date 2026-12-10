@@ -61,12 +61,21 @@ const findingColors: Record<FactCheckClaimStatus, string> = {
     unverified: "gray",
 };
 
-function formatCreatedAt(timestamp: number): string {
-    return `${new Intl.DateTimeFormat("en", {
+function formatCreatedAt(timestamp: number, timeZone: string): string {
+    const date = new Date(timestamp);
+    const formattedDate = new Intl.DateTimeFormat("en", {
         dateStyle: "medium",
         timeStyle: "short",
-        timeZone: "UTC",
-    }).format(new Date(timestamp))} UTC`;
+        timeZone,
+    }).format(date);
+    const timeZoneName = new Intl.DateTimeFormat("en", {
+        timeZone,
+        timeZoneName: "short",
+    })
+        .formatToParts(date)
+        .find((part) => part.type === "timeZoneName")?.value;
+
+    return `${formattedDate} ${timeZoneName ?? timeZone}`;
 }
 
 export function FactCheckReportView({ report }: { report: FactCheckReport }) {
@@ -74,11 +83,13 @@ export function FactCheckReportView({ report }: { report: FactCheckReport }) {
     const [copied, setCopied] = useState(false);
     const [isRegenerating, setRegenerating] = useState(false);
     const [canRegenerate, setCanRegenerate] = useState(false);
+    const [localTimeZone, setLocalTimeZone] = useState<string | null>(null);
     const [actionError, setActionError] = useState("");
 
     useEffect(() => {
         const timer = window.setTimeout(() => {
             setCanRegenerate(Date.now() - report.createdAt >= 3 * 60 * 60 * 1000);
+            setLocalTimeZone(Intl.DateTimeFormat().resolvedOptions().timeZone);
         }, 0);
         return () => window.clearTimeout(timer);
     }, [report.createdAt]);
@@ -136,7 +147,8 @@ export function FactCheckReportView({ report }: { report: FactCheckReport }) {
                             {report.queryHeadline}
                         </Title>
                         <Text size="sm" c="dimmed">
-                            Report generated {formatCreatedAt(report.createdAt)}
+                            Report generated{" "}
+                            {localTimeZone ? formatCreatedAt(report.createdAt, localTimeZone) : "…"}
                         </Text>
                     </div>
                     <Group gap="xs" className={styles.reportActions}>
